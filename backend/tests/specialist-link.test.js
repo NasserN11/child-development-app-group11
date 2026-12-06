@@ -1,11 +1,55 @@
-process.env.JWT_SECRET = "test-secret";
-
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const sqlite3 = require("sqlite3");
 const request = require("supertest");
 const jwt = require("jsonwebtoken");
-const { app, db } = require("../app");
+const { seed } = require("../seed");
 
-afterAll((done) => {
-  db.close(done);
+process.env.JWT_SECRET = "test-secret";
+
+const directory = fs.mkdtempSync(
+  path.join(os.tmpdir(), "team11-m2-")
+);
+
+const databasePath = path.join(directory, "test.sqlite");
+const previousDatabasePath = process.env.DATABASE_PATH;
+
+let app;
+let db;
+
+beforeAll(async () => {
+  process.env.DATABASE_PATH = databasePath;
+
+  const fixtures = new sqlite3.Database(databasePath);
+
+  try {
+    await seed(fixtures);
+  } finally {
+    await new Promise((resolve, reject) => {
+      fixtures.close(err => err ? reject(err) : resolve());
+    });
+  }
+
+  ({ app, db } = require("../app"));
+});
+
+afterAll(async () => {
+  try {
+    if (db) {
+      await new Promise((resolve, reject) => {
+        db.close(err => err ? reject(err) : resolve());
+      });
+    }
+  } finally {
+    if (previousDatabasePath === undefined) {
+      delete process.env.DATABASE_PATH;
+    } else {
+      process.env.DATABASE_PATH = previousDatabasePath;
+    }
+
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 describe("M2 - Link Specialist API", () => {
@@ -356,6 +400,67 @@ describe("M2 - Additional Authorization and API Tests", () => {
     } finally {
       await run("ROLLBACK TO SAVEPOINT specialist_auth_test");
       await run("RELEASE SAVEPOINT specialist_auth_test");
+    }
+  });
+});
+
+describe("M2 - Access Revocation Integration", () => {
+  test("Revokes schedule access immediately without a new JWT", async () => {
+    const parentToken = jwt.sign(
+      { id: 1, role: "parent" },
+      process.env.JWT_SECRET
+    );
+
+    const specialistToken = jwt.sign(
+      { id: 3, role: "specialist" },
+      process.env.JWT_SECRET
+    );
+
+    const run = (sql, params = []) =>
+      new Promise((resolve, reject) => {
+        db.run(sql, params, (err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+
+    const getSchedule = () =>
+      request(app)
+        .get("/api/children/4/events")
+        .query({ weekStart: "2026-11-23" })
+        .set("Authorization", `Bearer ${specialistToken}`);
+
+    await run("SAVEPOINT m2_revocation_test");
+
+    try {
+      await run(
+        "INSERT INTO parent_child_links (child_id, parent_id) VALUES (?, ?)",
+        [4, 1]
+      );
+
+      expect((await getSchedule()).status).toBe(403);
+
+      const linked = await request(app)
+        .post("/api/specialist-links")
+        .set("Authorization", `Bearer ${parentToken}`)
+        .send({
+          childId: 4,
+          specialistEmail: "specialist2@example.com",
+          specialistType: "psychologist"
+        });
+
+      expect(linked.status).toBe(201);
+      expect((await getSchedule()).status).toBe(200);
+
+      const removed = await request(app)
+        .delete(`/api/specialist-links/${linked.body.linkId}`)
+        .set("Authorization", `Bearer ${parentToken}`);
+
+      expect(removed.status).toBe(200);
+      expect((await getSchedule()).status).toBe(403);
+    } finally {
+      await run("ROLLBACK TO SAVEPOINT m2_revocation_test");
+      await run("RELEASE SAVEPOINT m2_revocation_test");
     }
   });
 });
