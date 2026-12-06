@@ -7,32 +7,12 @@
 //   - specialist: a row exists in specialist_links right now
 // So an unlinked specialist is rejected immediately, even with a valid token.
 
-const { get } = require("./dbAsync");
+// The access rule itself lives in eventService.js and is shared with the
+// schedule routes, so tasks and events always agree on who may see a child.
+const { canAccessChild } = require("./eventService");
 
 async function getChildRole(db, user, childId) {
-  if (user.role === "child") {
-    return user.id === childId ? "child" : null;
-  }
-
-  if (user.role === "parent") {
-    const row = await get(
-      db,
-      "SELECT child_id FROM parent_child_links WHERE child_id = ? AND parent_id = ?",
-      [childId, user.id],
-    );
-    return row ? "parent" : null;
-  }
-
-  if (user.role === "specialist") {
-    const row = await get(
-      db,
-      "SELECT id FROM specialist_links WHERE child_id = ? AND specialist_id = ?",
-      [childId, user.id],
-    );
-    return row ? "specialist" : null;
-  }
-
-  return null;
+  return (await canAccessChild(db, user, childId)) ? user.role : null;
 }
 
 // Use after requireAuth, on routes that contain :childId.
