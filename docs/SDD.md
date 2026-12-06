@@ -3,16 +3,17 @@
 AI Assisted Child Development Platform
 
 **Team name:** Group 11  
-**Version:** ☑ First version (Week 6) ☐ Final (Week 10)  
-**Last updated:** 2026-11-08
+**Version:** Week 10 review draft — Architecture, Technology Stack and Wireframes
+
+**Last updated:** 2026-12-06
 
 **Repository:** [child-development-app-group11](https://github.com/NasserN11/child-development-app-group11)
 
 This document describes how Group 11 will build a shared schedule, task list and development record for parents, specialists and children.
 
-**Implemented in main.** At [commit 362dd13](https://github.com/NasserN11/child-development-app-group11/tree/362dd1319b65fdf3350df6ba032dd4d30a52dc88), the Express server reads tasks from SQLite and returns them as JSON through GET /api/tasks. The seed script creates three example tasks. The GitHub Actions workflow sets up Node.js 22 and prints a placeholder message.
+**Implementation baseline.** This revision describes [`main` at `e32056a`](https://github.com/NasserN11/child-development-app-group11/commit/e32056abc9b15d948c000749022f8512d1e5703e), reviewed on 6 December 2026. It contains sign-in and session handling (M1), parent specialist management (M2) and the role-aware weekly schedule (M3). The unscoped task-list endpoint is a legacy prototype, not the completed M4 workflow.
 
-**Target design.** The architecture diagram, technology stack and wireframes below specify the intended M1–M8 system. Planned work includes the React interface, JWT and child access checks, task updates, specialist records, AI summaries and automated tests.
+**Pending integration.** [M4 Tasks #33](https://github.com/NasserN11/child-development-app-group11/pull/33), [M2 test isolation #35](https://github.com/NasserN11/child-development-app-group11/pull/35) and [M3 test isolation #37](https://github.com/NasserN11/child-development-app-group11/pull/37) are open PRs at this baseline. M5–M8 screens and integrations below are target designs, not deployed features. The [Week 10 SRS draft #36](https://github.com/NasserN11/child-development-app-group11/pull/36) was used for M8 requirements alignment and is still under team review. Sections 2–5 and their implementation details remain for the respective module owners to reconcile.
 
 **Revision marks.** An asterisk (\*) identifies a choice made for this design. On a wireframe title it covers the layout, example data and interactions.
 
@@ -20,19 +21,18 @@ This document describes how Group 11 will build a shared schedule, task list and
 
 ## 1. Architecture Overview
 
-The React client sends requests to a local Express API. The API reads and writes synthetic records in SQLite and enforces the permissions in the access matrix. Its AI module calls the Gemini API\* for weekly summaries and uses a deterministic mock for automated tests.
+The application has three layers: a React browser client, an Express API and a local SQLite database. The browser collects input and displays role-specific screens. The API verifies the caller, applies the rules for the requested child and performs the database operation. Figure 1 distinguishes the implementation baseline from the planned M6 and M8 integrations.
 
-![Architecture overview showing the browser, Express API, SQLite database, document storage, AI mock and Gemini API](img/architecture.png)
+![Architecture overview: current React, Express and SQLite baseline; planned document and AI integrations](img/architecture.png)
 
-Figure 1 Architecture overview
+Figure 1. Architecture overview — implementation baseline and Week 10 target integrations.
 
-### Responsibilities and Trust Boundaries\*
+### Responsibilities and Trust Boundaries
 
-The browser collects input, displays authorized results and manages loading and validation states\*. React components share an authenticated session and selected-child context\*, so navigation preserves the user's current workspace. Frontend route guards\* select the correct screens, while the API remains the authority for every data operation.
-
-Express route handlers parse requests. Middleware checks identity and child access before feature services apply business rules and issue parameterized queries\*. Each successful write returns the saved record\* so the browser can display the stored result.
-
-Express keeps uploaded files in a private local directory\* and serves them through protected download routes\*. The AI provider key stays on the server.
+- **Browser.** React Router selects screens. The shared request helper sends the stored JWT in an Authorization Bearer header and clears the session on protected-request HTTP 401 responses. The present client stores the token and account data in browser `localStorage`; displayed role and route guards are not a substitute for server authorization. The schedule keeps its selected child and week in its own component state; shared context across future dashboards is a design goal.
+- **API.** Express verifies the JWT. Protected M2 and M3 workflows check ownership or an active specialist link; children can read only their own schedule and cannot create, edit or delete events. Event changes are restricted to the creator, subject to continued child access. The legacy task-list endpoint is not the model for protected M4 routes.
+- **Data.** Parameterized SQL reads and writes SQLite records. Schedule timestamps are stored as instants; the selected week uses Europe/Istanbul boundaries and includes events by start time. Demonstration records are synthetic.
+- **Planned boundaries.** M6 will store files privately and serve them through an access-checked download route, not as public static assets. M8 will call Gemini only from the API through a server-side adapter; the provider key never reaches the browser. Uploaded document contents are excluded from summary inputs.
 
 ### Access Control
 
@@ -48,11 +48,11 @@ Express keeps uploaded files in a private local directory\* and serves them thro
 | View weekly statistics              | Own child  | Linked child          | No        |
 | Request a role-specific AI summary  | Own child  | Linked child          | No        |
 
-For each request, the API verifies the JWT and checks the requested action against the matrix. It matches a parent to an owned child, a specialist to an active link, or a child account to its own profile. This check also protects downloads and AI source links. Once a parent removes a specialist link, the next request for that child is denied even if the token is still valid.
+The matrix describes the target authorization policy. The protected M2 and M3 routes already enforce the relevant ownership, role and active-link checks on the server. The same policy must be applied to planned downloads, AI summary requests and AI source links. Removing a specialist link must remove child-record access without waiting for the JWT to expire.
 
 ### Persistence and Consistency\*
 
-SQLite stores the application's structured records, and a seed script supplies synthetic users and feature data. Related writes use database transactions\*, and stored relationships use foreign-key constraints\*. New tasks begin as Pending\*; when the child marks one Done, the server stores the update before the UI confirms completion\*. The assigner's next retrieval reads that same saved state\*. Observation edits retain the original entry date and set an edited flag\* so that the required Edited label remains reliable.
+SQLite and the seed script provide the current structured storage and synthetic data. The task, observation, statistics and document behaviors below describe the target design until their modules are integrated. Related writes use database transactions\*, and stored relationships use foreign-key constraints\*. New tasks begin as Pending\*; when the child marks one Done, the server stores the update before the UI confirms completion\*. The assigner's next retrieval reads that same saved state\*. Observation edits retain the original entry date and set an edited flag\* so that the required Edited label remains reliable.
 
 For weekly statistics, the selected week runs from Monday through Sunday in the Europe/Istanbul application time zone\*. The denominator is the number of tasks whose due date falls in that week\*, and the numerator is the number of those tasks currently marked Done\*. The same calculation is applied separately to each development area\*. Three completed tasks out of five therefore produce 60%. A week or area with no tasks displays No tasks rather than dividing by zero\*. These selection rules are shared by the dashboard and AI input builder\*.
 
@@ -60,35 +60,28 @@ Documents use generated storage names\*, while SQLite records their original nam
 
 ### Technology Stack
 
-| **Layer**         | **Selected technology**                                               | **Purpose**                                                                                                                                       |
-|-------------------|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Frontend          | React, Vite; JavaScript\*, React Router\*, CSS\*                      | Build the browser interface, role-specific navigation and reusable screen components.                                                             |
-| API communication | HTTP REST with JSON; browser Fetch API\*                              | Exchange application data with Express; use multipart requests for document uploads\*.                                                            |
-| Backend           | Node.js 22, Express; JavaScript with CommonJS                         | Provide the local API. Node.js 22 matches the repository's CI configuration; CommonJS matches the existing backend.                               |
-| Database          | SQLite using the existing sqlite3 package                             | Persist users, child profiles, specialist links and feature records; initialize synthetic data with a seed script.                                |
-| Authentication    | JWT; jsonwebtoken\* and bcryptjs\*                                    | Sign and verify access tokens and hash passwords. Keep access tokens in frontend memory\* and send them as Bearer tokens\*.                       |
-| Documents         | Multer\*; private local file storage\*                                | Accept PDF and image uploads, validate file content and serve authorized downloads.                                                               |
-| AI integration    | Gemini API\* using the Google Gen AI JavaScript SDK (@google/genai)\* | Generate role-specific weekly summaries through the backend. A configurable model identifier\* keeps model changes inside the integration module. |
-| Testing           | Jest, Supertest, Vitest, Playwright                                   | Test backend logic, API permissions, frontend behavior and complete user journeys. Use the mandatory AI mock in automated tests.                  |
-| CI                | GitHub Actions                                                        | Run checks for pull requests and changes to main; extend the existing workflow with the required test suites.                                     |
-
-The server reads the JWT signing secret and AI key from environment variables\*. Token expiry opens sign-in\*, and signing out clears the in-memory token\*.
+| Layer | Technology | Status and purpose |
+|---|---|---|
+| Frontend | React, React Router, Vite, JavaScript and CSS | **In main.** Browser screens and role-aware navigation. Vite provides the development server and proxies `/api` to Express on port 5000. |
+| API | HTTP/JSON, browser Fetch API and Express on Node.js using CommonJS | **In main.** Shared request helper and REST-style feature routes. Multipart uploads are reserved for M6. |
+| Persistence | SQLite and the `sqlite3` driver | **In main.** Local database with a seed script for synthetic data. Planned modules extend the schema rather than introducing another database service. |
+| Authentication | JWT via `jsonwebtoken`; password hashing via `bcryptjs` | **In main.** Bearer token for authenticated APIs. The signing secret is held on the server. The existing client uses `localStorage` for session data and clears it on logout or session expiry. |
+| Backend verification | Jest, Supertest and GitHub Actions | **In main.** The backend workflow uses Node.js 22, installs from the lockfile, seeds the database and runs Jest tests. |
+| Frontend verification | Oxlint and the Vite production build | **Available locally.** Frontend lint and build scripts are present; the main CI workflow currently runs backend tests. Vitest and Playwright are planned tools, not current dependencies. |
+| Documents (M6) | Private local storage; Multer proposed for multipart parsing | **Planned.** Validate files and recheck child access on every download. Multer is a design choice, not an installed dependency in main. |
+| AI summaries (M8) | Gemini API behind a backend adapter and a deterministic mock | **Planned.** Google Gen AI SDK (`@google/genai`) is proposed, not installed in main. Use a server-side key and configurable model, a 15-second timeout and mock mode for automated tests. |
 
 Technology references: [Google Gen AI SDK](https://github.com/googleapis/js-genai), [React Router](https://reactrouter.com/start/declarative/installation), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [bcryptjs](https://github.com/dcodeIO/bcrypt.js), [Multer](https://github.com/expressjs/multer).
 
-### Selection Rationale\*
+### Selection Rationale
 
-React components share forms, tables and feedback controls\* across the three workspaces. Using the browser Fetch API\* keeps network requests within the standard browser runtime.
-
-The existing sqlite3 driver and local database let the team extend the task endpoint without provisioning another service. bcryptjs\* keeps password hashing in JavaScript.
-
-The live adapter and the AI mock share one interface\*. Tests can supply a known response, then check the displayed summary and its source links. Reviewing a live summary against the records it cites also checks factual accuracy.
+Using the existing React, Express and SQLite stack lets the team add modules without changing the application runtime or hosting another service. The shared request helper keeps authentication handling in one place. The planned Gemini adapter separates provider configuration from application routes; the mock lets the team verify role policy, citations and failures without network calls or real personal data.
 
 ### AI Integration and Operational Behavior
 
-The API selects the authorized records for the requested week, applies the parent or specialist prompt and attaches stable source identifiers\*. It returns the AI-generated summary with a server-maintained list of links to those records\*. The provider summarizes recorded activity. Diagnosis, treatment and decisions about a child remain outside its scope.
+**Planned M8 behavior.** The API will allow only the owning parent or a currently linked specialist to request a summary. It will select tasks and their completion statuses, events whose start time falls in the selected week, and observations whose observation date falls in the week. Both eligible roles can receive observations. Parent and specialist prompts differ in tone and level of detail, not in authorization. The backend supplies source references from the selected records. Only synthetic demonstration records may reach Gemini; uploaded document contents are excluded. The prompts and output checks must prevent diagnoses, treatment recommendations and automatic decisions.
 
-The UI shows the selected child, week and AI-generated label beside the summary\*. Changing the child or week clears the previous summary until the matching result is available\*. An empty set of source records produces a No records for this week message\*. Provider failures display a retry action\* while the rest of the workspace remains available. An in-flight result is discarded if the user's child selection has changed\*.
+The planned UI shows the selected child and week, the label **AI-generated**, and the fixed disclaimer: “This AI-generated summary is informational and does not replace professional judgment.” Changing the child or week clears the previous summary until the matching result is available\*. An empty set of source records produces a No records for this week message\*. Provider failures display a retry action\* while the rest of the workspace remains available. An in-flight result is discarded if the user's child selection has changed\*.
 
 | **Condition**                                 | **API and screen behavior**                                                                  |
 |-----------------------------------------------|----------------------------------------------------------------------------------------------|
@@ -456,22 +449,23 @@ sequenceDiagram
 
 ## 6. User Interface
 
-The following wireframes\* define the selected screen layouts and use fictional demonstration records. Their grayscale appearance communicates structure rather than final visual styling. The navigation and available actions follow the user's authenticated role; hiding a control never replaces API authorization.
+The wireframes use fictional demonstration records and show layout rather than final styling. The status column distinguishes the working routes from target layouts. Hiding a control never replaces an access check on the API.
 
-| **Screen**                         | **Image** | **Modules**        |
-|------------------------------------|-----------|--------------------|
-| WF-01 Sign in\*                    | Figure 2  | M1                 |
-| WF-02 Parent weekly dashboard\*    | Figure 3  | M3, M4, M5, M7, M8 |
-| WF-03 Child tasks and schedule\*   | Figure 4  | M1, M3, M4         |
-| WF-04 Specialist child workspace\* | Figure 5  | M2, M4, M5, M6, M8 |
-| WF-05 Assign and track tasks\*     | Figure 6  | M4                 |
-| WF-06 Linked specialists\*         | Figure 7  | M2                 |
-| WF-07 Documents\*                  | Figure 8  | M6                 |
-| WF-08 Weekly schedule\*            | Figure 9  | M3                 |
+| Screen | Figure | Modules | Status at the reviewed baseline |
+|---|---|---|---|
+| WF-01 Sign in | 2 | M1 | Sign-in route is implemented; post-login dashboards remain target layouts. |
+| WF-02 Parent weekly dashboard | 3 | M3, M4, M5, M7, M8 | Target composition; the weekly schedule exists as a separate screen. |
+| WF-03 Child tasks and schedule | 4 | M1, M3, M4 | Read-only schedule is implemented at `/schedule`; task UI belongs to the open M4 PR. |
+| WF-04 Specialist child workspace | 5 | M2, M4, M5, M6, M8 | Target workspace; linked-child access and weekly schedule are available separately. |
+| WF-05 Assign and track tasks | 6 | M4 | Proposed UI; M4 implementation is in open PR #33, not in main. |
+| WF-06 Linked specialists | 7 | M2 | Core parent workflow is implemented. The current screen uses a child ID and **Load Specialists**. |
+| WF-07 Documents | 8 | M6 | Planned. |
+| WF-08 Weekly schedule | 9 | M3 | Implemented layout and controls, redrawn to match current code. |
+| WF-09 AI weekly summary panel | 10 | M8 | Planned panel shared by the parent and specialist workspaces. |
 
 ### Shared Interaction Rules\*
 
-The active child and account role appear in the workspace\*. Changing the child or week refreshes the visible records and clears the previous selection\*.
+In the target dashboards, the active child and account role appear in the workspace. Changing child or week refreshes the visible records and clears any previous AI summary. The current schedule already reloads events for the selected child and week.
 
 Forms use persistent labels, visible required-field feedback and a clear primary action\*. Submission disables the action until the request completes\*. Failed requests preserve valid input\*, while a success message appears only after the server confirms the saved change\*. Empty lists state that no matching records exist\*, distinguishing an empty week from a loading failure\*.
 
@@ -479,7 +473,7 @@ Navigation and form actions are keyboard-operable\*, focus indicators remain vis
 
 ### WF-01 Sign in\*
 
-Users enter an email address and password. The account determines the role; there is no role selector. Successful sign-in opens the appropriate role workspace\*. Invalid credentials produce a general error\*, and submission displays a loading state\*.
+Users enter an email address and password. The account determines the role; there is no role selector. Successful sign-in opens the application; Figures 3–5 illustrate the intended role dashboards, not completed landing pages. Invalid credentials produce a general error\*, and submission displays a loading state\*.
 
 ![WF-01 Sign in wireframe](img/wf01_sign_in.png)
 
@@ -529,7 +523,7 @@ Figure 6 WF 05 Assign and track tasks \*
 
 ### WF-06 Linked specialists\*
 
-The parent links a registered specialist by email and specialist type, reviews current links and confirms unlinking. An unregistered email produces a clear error. Confirmation uses an inline panel\* explaining that unlinking removes the specialist's access to the child's records.
+In the implemented `/specialists` screen, the parent enters a child ID and selects **Load Specialists**, then links a registered specialist by email and specialist type, reviews current links and confirms unlinking. An unregistered email produces a clear error. Confirmation uses an inline panel\* explaining that unlinking removes the specialist's access to the child's records.
 
 ![WF-06 Linked specialists wireframe](img/wf06_linked_specialists.png)
 
@@ -547,15 +541,25 @@ Figure 8 WF 07 Documents \*
 
 **Design review checks\*:** Only a valid PDF or image creates a document row. Download requests recheck child access. A child account or an unlinked specialist receives no file, including when using a previously known download address.
 
-### WF-08 Weekly schedule\*
+### WF-08 Weekly schedule
 
-The selected week's events are grouped by day\*. Parents and linked specialists add events using a panel with a title, date, start time and description\*. Children use a read-only version of their own schedule. Successful creation updates the weekly list\*.
+At `/schedule`, the child selector lists only accessible children. The header provides **Previous week**, **Next week** and **This week**. The page groups events by day in the selected Europe/Istanbul week. Parents and actively linked specialists can create events with **Title**, **Start**, **End** and optional **Description**. Edit and Delete appear only on events created by the signed-in parent or specialist. A child can read their own schedule but cannot write to it.
 
-![WF-08 Weekly schedule wireframe](img/wf08_weekly_schedule.png)
+![WF-08 weekly schedule, showing child and week controls, event rows and the implemented Title, Start, End and optional Description fields](img/wf08_weekly_schedule.png)
 
-Figure 9 WF 08 Weekly schedule \*
+Figure 9. WF-08 weekly schedule — parent or linked-specialist view with Add event open.
 
-**Design review checks\*:** Saved events appear only in the selected child's matching week\*. An invalid date or time creates no event\*. The child receives a read-only weekly view, with event creation also rejected by the API.
+**Design review checks:** The server rejects an end time that is not after the start. An event starting on Sunday and ending in the next week remains in the week in which it starts. The child view has no Add, Edit or Delete controls, and the API also rejects those operations.
+
+### WF-09 AI weekly summary panel (planned)
+
+The parent or linked specialist opens the panel within the selected child's workspace, confirms the week and chooses **Generate summary**. The parent's version uses plain language; the specialist's version groups factual observations and activities for review. The result shows **AI-generated**, the required disclaimer, and links to authorized source records. An empty week shows **No records for this week** without a provider request. If the provider is unavailable or times out, show an error and **Retry**. On a child or week change, clear the old result and ignore any late response. There is no AI panel in the child workspace.
+
+![WF-09 planned AI weekly summary panel, with child and week selectors, AI-generated label, source links and disclaimer](img/wf09_ai_summary.png)
+
+Figure 10. WF-09 AI weekly summary — planned parent view using synthetic data.
+
+**Design review checks:** Confirm source links refer only to accessible records in the selected week and include no uploaded document contents. Verify that an unlinked specialist, unrelated parent or child cannot request a summary. In mock mode, check loading, empty, completed and error states. Feedback buttons are a proposed enhancement (FR-M8-16).
 
 ---
 
@@ -565,3 +569,4 @@ Figure 9 WF 08 Weekly schedule \*
 |---|---|---|
 | 2026-11-08 | First version: architecture, technology stack and user interface (wireframes); data model, API endpoints and critical flows added | |
 | 2026-11-08 | Added module design; aligned data model, API endpoints and critical flows with SRS revision 1.2 | |
+| 2026-12-06 | Week 10 review draft: verified the baseline, revised architecture and technology status, aligned the schedule wireframe, and added the planned M8 summary panel | Group 11 |
