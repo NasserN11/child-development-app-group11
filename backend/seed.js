@@ -4,24 +4,38 @@ const bcrypt = require("bcryptjs");
 const { all, run, createEventsTable } = require("./eventsDb");
 const { currentMonday } = require("./weekUtils");
 
+// M4 - Tasks (status is 'pending' or 'done'; due_date is YYYY-MM-DD)
+async function createTasksTable(db) {
+  // The walking-skeleton tasks table (id, title, status) only held sample rows.
+  // Replace it with the M4 table if an older database still has it.
+  const columns = await all(db, "PRAGMA table_info(tasks)");
+  if (columns.length > 0 && !columns.some(({ name }) => name === "child_id")) {
+    await run(db, "DROP TABLE tasks");
+  }
+  await run(db, `CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    child_id INTEGER NOT NULL REFERENCES users(id),
+    assigned_by INTEGER NOT NULL REFERENCES users(id),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    development_area TEXT NOT NULL
+      CHECK (development_area IN ('Cognitive', 'Language', 'Social-Emotional', 'Motor')),
+    due_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+    completed_at TEXT
+  )`);
+}
+
+function addDays(value, days) {
+  const d = new Date(value + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
   await run(db, "PRAGMA foreign_keys = ON");
   await run(db, "BEGIN IMMEDIATE");
   try {
-    await run(db, `CREATE TABLE IF NOT EXISTS tasks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      title TEXT NOT NULL,
-      status TEXT NOT NULL
-    )`);
-    for (const [title, status] of [
-      ["Learn Express.js", "Done"], ["Build a backend server", "in progress"],
-      ["Test the API route", "pending"],
-    ]) {
-      await run(db, `INSERT INTO tasks (title, status)
-        SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE title = ?)`,
-      [title, status, title]);
-    }
-
     await run(db, `CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
@@ -47,6 +61,7 @@ async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
     }
 
     await createEventsTable(db);
+    await createTasksTable(db);
     const child = ids["child@example.com"];
     const parent = ids["parent@example.com"];
     const specialist = ids["specialist1@example.com"];
@@ -60,6 +75,22 @@ async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
         SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (
           SELECT 1 FROM events WHERE child_id = ? AND created_by = ? AND title = ? AND start_time = ?
         )`, [child, creator, title, start, end, child, creator, title, start]);
+    }
+
+    // M4 - Synthetic sample tasks for the seeded child, assigned by the seeded parent.
+    for (const [title, description, area, dayOffset, status] of [
+      ["Read for 20 minutes", "Read one chapter of a book.", "Language", 0, "done"],
+      ["Draw a picture", "Draw your favourite animal.", "Cognitive", 2, "pending"],
+      ["Throw a ball 10 times", "Practise throwing and catching.", "Motor", 3, "pending"],
+      ["Share a toy with a friend", "Take turns during play.", "Social-Emotional", 4, "pending"],
+    ]) {
+      const dueDate = addDays(weekStart, dayOffset);
+      const completedAt = status === "done" ? dueDate + "T16:00:00.000Z" : null;
+      await run(db, `INSERT INTO tasks
+          (child_id, assigned_by, title, description, development_area, due_date, status, completed_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+          SELECT 1 FROM tasks WHERE child_id = ? AND title = ?
+        )`, [child, parent, title, description, area, dueDate, status, completedAt, child, title]);
     }
 
     if (demo) {
