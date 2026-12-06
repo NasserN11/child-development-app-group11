@@ -1,83 +1,134 @@
 const sqlite3 = require("sqlite3").verbose();
 const path = require("path");
 const bcrypt = require("bcryptjs");
+const { all, run, createEventsTable } = require("./eventsDb");
+const { currentMonday } = require("./weekUtils");
 
-const dbPath = path.join(__dirname, "database.sqlite");
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) return console.error("Error opening database:", err.message);
-  console.log("Connected to the SQLite database.");
-});
+// M4 - Tasks (status is 'pending' or 'done'; due_date is YYYY-MM-DD)
+async function createTasksTable(db) {
+  // The walking-skeleton tasks table (id, title, status) only held sample rows.
+  // Replace it with the M4 table if an older database still has it.
+  const columns = await all(db, "PRAGMA table_info(tasks)");
+  if (columns.length > 0 && !columns.some(({ name }) => name === "child_id")) {
+    await run(db, "DROP TABLE tasks");
+  }
+  await run(db, `CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    child_id INTEGER NOT NULL REFERENCES users(id),
+    assigned_by INTEGER NOT NULL REFERENCES users(id),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    development_area TEXT NOT NULL
+      CHECK (development_area IN ('Cognitive', 'Language', 'Social-Emotional', 'Motor')),
+    due_date TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+    completed_at TEXT
+  )`);
+}
 
-db.serialize(() => {
-  // tasks reference users, so tasks are dropped first and created last.
-  db.run("DROP TABLE IF EXISTS tasks");
-  db.run("DROP TABLE IF EXISTS users");
+function addDays(value, days) {
+  const d = new Date(value + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 
-  db.run(`
-    CREATE TABLE users (
+async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
+  await run(db, "PRAGMA foreign_keys = ON");
+  await run(db, "BEGIN IMMEDIATE");
+  try {
+    await run(db, `CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('parent', 'specialist', 'child'))
-    )
-  `);
+    )`);
+    const users = [
+      ["Parent One", "parent@example.com", "parent"],
+      ["Specialist One", "specialist1@example.com", "specialist"],
+      ["Specialist Two", "specialist2@example.com", "specialist"],
+      ["Child One", "child@example.com", "child"],
+    ];
+    const ids = {};
+    for (const [name, email, role] of users) {
+      const matches = await all(db, "SELECT id, role FROM users WHERE email = ?", [email]);
+      if (matches.length > 1 || (matches[0] && matches[0].role !== role)) {
+        throw new Error("Conflicting seed account: " + email);
+      }
+      ids[email] = matches[0]?.id ?? (await run(db,
+        "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+        [name, email, bcrypt.hashSync("password123", 10), role])).lastID;
+    }
 
-  const users = [
-    { name: "Parent One", email: "parent@example.com", role: "parent" },
-    { name: "Specialist One", email: "specialist1@example.com", role: "specialist" },
-    { name: "Specialist Two", email: "specialist2@example.com", role: "specialist" },
-    { name: "Child One", email: "child@example.com", role: "child" },
-  ];
+    await createEventsTable(db);
+    await createTasksTable(db);
+    const child = ids["child@example.com"];
+    const parent = ids["parent@example.com"];
+    const specialist = ids["specialist1@example.com"];
+    for (const [creator, title, from, to] of [
+      [parent, "Reading practice", "16:00", "16:30"],
+      [specialist, "Speech therapy", "17:00", "17:45"],
+    ]) {
+      const start = new Date(weekStart + "T" + from + ":00+03:00").toISOString();
+      const end = new Date(weekStart + "T" + to + ":00+03:00").toISOString();
+      await run(db, `INSERT INTO events (child_id, created_by, title, start_time, end_time)
+        SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (
+          SELECT 1 FROM events WHERE child_id = ? AND created_by = ? AND title = ? AND start_time = ?
+        )`, [child, creator, title, start, end, child, creator, title, start]);
+    }
 
-  const insertUser = db.prepare(
-    "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)",
-  );
-  users.forEach((u) => {
-    insertUser.run(u.name, u.email, bcrypt.hashSync("password123", 10), u.role);
-  });
-  insertUser.finalize();
+    // M4 - Synthetic sample tasks for the seeded child, assigned by the seeded parent.
+    for (const [title, description, area, dayOffset, status] of [
+      ["Read for 20 minutes", "Read one chapter of a book.", "Language", 0, "done"],
+      ["Draw a picture", "Draw your favourite animal.", "Cognitive", 2, "pending"],
+      ["Throw a ball 10 times", "Practise throwing and catching.", "Motor", 3, "pending"],
+      ["Share a toy with a friend", "Take turns during play.", "Social-Emotional", 4, "pending"],
+    ]) {
+      const dueDate = addDays(weekStart, dayOffset);
+      const completedAt = status === "done" ? dueDate + "T16:00:00.000Z" : null;
+      await run(db, `INSERT INTO tasks
+          (child_id, assigned_by, title, description, development_area, due_date, status, completed_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+          SELECT 1 FROM tasks WHERE child_id = ? AND title = ?
+        )`, [child, parent, title, description, area, dueDate, status, completedAt, child, title]);
+    }
 
-  // M4 - Tasks (status is 'pending' or 'done'; due_date is YYYY-MM-DD)
-  db.run(`
-    CREATE TABLE tasks (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      child_id INTEGER NOT NULL REFERENCES users(id),
-      assigned_by INTEGER NOT NULL REFERENCES users(id),
-      title TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      development_area TEXT NOT NULL
-        CHECK (development_area IN ('Cognitive', 'Language', 'Social-Emotional', 'Motor')),
-      due_date TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
-      completed_at TEXT
-    )
-  `);
+    if (demo) {
+      await run(db, `CREATE TABLE IF NOT EXISTS parent_child_links (
+        child_id INTEGER PRIMARY KEY REFERENCES users(id),
+        parent_id INTEGER NOT NULL REFERENCES users(id)
+      )`);
+      await run(db, `CREATE TABLE IF NOT EXISTS specialist_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        parent_id INTEGER NOT NULL REFERENCES users(id),
+        child_id INTEGER NOT NULL REFERENCES users(id),
+        specialist_id INTEGER NOT NULL REFERENCES users(id),
+        specialist_type TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(child_id, specialist_id)
+      )`);
+      await run(db, "INSERT INTO parent_child_links VALUES (?, ?) ON CONFLICT(child_id) DO NOTHING", [child, parent]);
+      await run(db, `INSERT INTO specialist_links (parent_id, child_id, specialist_id, specialist_type)
+        SELECT ?, ?, ?, 'psychologist' FROM parent_child_links WHERE child_id = ? AND parent_id = ?
+        ON CONFLICT(child_id, specialist_id) DO NOTHING`, [parent, child, specialist, child, parent]);
+    }
 
-  // Synthetic sample tasks for the seeded child, assigned by the seeded parent.
-  const insertTask = db.prepare(`
-    INSERT INTO tasks
-      (child_id, assigned_by, title, description, development_area, due_date, status, completed_at)
-    VALUES (
-      (SELECT id FROM users WHERE email = 'child@example.com'),
-      (SELECT id FROM users WHERE email = 'parent@example.com'),
-      ?, ?, ?, ?, ?, ?
-    )
-  `);
-  insertTask.run("Read for 20 minutes", "Read one chapter of a book.", "Language", "2026-11-23", "done", "2026-11-22T16:00:00.000Z");
-  insertTask.run("Draw a picture", "Draw your favourite animal.", "Cognitive", "2026-11-25", "pending", null);
-  insertTask.run("Throw a ball 10 times", "Practise throwing and catching.", "Motor", "2026-11-26", "pending", null);
-  insertTask.run("Share a toy with a friend", "Take turns during play.", "Social-Emotional", "2026-11-27", "pending", null);
-  insertTask.finalize();
+    await run(db, "COMMIT");
+  } catch (err) {
+    await run(db, "ROLLBACK");
+    throw err;
+  }
+}
 
-  db.all(
-    "SELECT id, name, email, role, substr(password_hash, 1, 20) AS hash_start FROM users",
-    [],
-    (err, rows) => {
-      if (err) console.error("Error reading users:", err.message);
-      else console.table(rows);
-      console.log("Database successfully seeded (users and tasks).");
-      db.close();
-    },
-  );
-});
+if (require.main === module) {
+  const demo = process.argv.includes("--demo");
+  const target = process.env.DATABASE_PATH;
+  if (demo && !target) throw new Error("Set DATABASE_PATH to an isolated demo database");
+  const db = new sqlite3.Database(target || path.join(__dirname, "database.sqlite"));
+  seed(db, { demo }).then(() => console.log("Database seeded.")).catch(err => {
+    console.error(err.message);
+    process.exitCode = 1;
+  }).finally(() => db.close());
+}
+
+module.exports = { seed };
