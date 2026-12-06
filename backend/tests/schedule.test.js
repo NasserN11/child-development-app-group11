@@ -9,7 +9,8 @@ const { all, run } = require("../eventsDb");
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), "team11-schedule-"));
 process.env.DATABASE_PATH = path.join(directory, "test.sqlite");
 process.env.JWT_SECRET = "schedule-integration-secret";
-const { app, db } = require("../app");
+let app;
+let db;
 const week = "2026-11-23";
 const endpoint = "/api/children/4/events";
 const event = {
@@ -33,6 +34,8 @@ beforeAll(async () => {
   } finally {
     await new Promise((resolve, reject) => fixtures.close(err => err ? reject(err) : resolve()));
   }
+  // App startup also writes to SQLite. Finish seeding before opening its connection.
+  ({ app, db } = require("../app"));
   for (const email of ["parent", "specialist1", "specialist2", "child", "other"]) {
     const login = await request(app).post("/api/auth/login")
       .send({ email: email + "@example.com", password: "password123" });
@@ -42,8 +45,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await new Promise((resolve, reject) => db.close(err => err ? reject(err) : resolve()));
-  fs.rmSync(directory, { recursive: true, force: true });
+  try {
+    if (db) {
+      await new Promise((resolve, reject) => db.close(err => err ? reject(err) : resolve()));
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 function as(account, method, url = endpoint) {
