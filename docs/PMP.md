@@ -110,3 +110,40 @@
 - members who finished v0.1 start the backend of M5–M8 
 - Jira was updated to match: sprint dates changed and unfinished cards moved to
   the extended sprint.
+
+
+---
+
+## PMP-5. Progress Review: v0.2
+
+**Jira board screenshot:**
+
+![Jira board, 7 December 2026](img/jira-board-2026-12-07.png)
+
+| Epic | Planned for this point | Status (Done / In progress / Not started) |
+|---|---|---|
+| SRS | Requirements specification, final | Done (Revision 2.0, 6 December) |
+| SDD | Design document, final | In progress (updated to the Week 10 review draft: architecture, technology stack, wireframes; final version pending) |
+| PMP-1 to PMP-4 | Setup, plan and progress reviews | Done |
+| M1 Login and roles | Email and password login; each role sees only its own screens | Done |
+| M2 Linking specialists | Parent links or unlinks a specialist by email; unlinked specialists have no access (enforced in the API) | Done |
+| M3 Weekly schedule | Parent and linked specialists add events, listed in a weekly view | Done |
+| M4 Tasks | Parents and specialists assign tasks, the child marks them done, the assigner sees the status | Done |
+| M5 Specialist entries | Linked specialists add dated observations; edited entries marked "edited"; the child cannot see them | Not started |
+| M6 Documents | Upload, list and download PDF or image files; the child cannot see them | Not started |
+| M7 Weekly statistics | Task completion rate for a selected week, in total and by development area | Not started |
+| M8 Role-based AI summary | Weekly summary with separate parent and specialist prompts, labelled "AI-generated", linked to source records | Not started |
+| End-to-end tests | First E2E test in CI (carried over from v0.1); E2E tests for 3 critical flows | Not started |
+| Release v0.1 tag | M1–M4 tagged on `main` | In progress (tag being created) |
+| PMP-5 Progress review (v0.2) | This review submitted | In progress |
+| PMP-6 | Retrospective | Not started |
+
+**Changes to the plan (if any):**
+- v0.1 (M1–M4) was extended by one week, to 29 November. The delay moved the start of Sprint 3 and left M5–M8 and the
+  end-to-end tests unstarted at the v0.2 date.
+- v0.2 target moved from Week 10 to Week 12.
+  Each M5–M8 owner (as in PMP-2) builds API, tests and page; modules are
+  integrated in small, reviewed pull requests.
+- The first end-to-end test (login flow) is the first task of the new sprint,
+  followed by the three critical flows.
+- Jira updated to match sprint dates changed and unfinished cards moved.
