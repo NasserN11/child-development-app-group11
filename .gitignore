@@ -149,3 +149,7 @@ vite.config.ts.timestamp-*
 .turbo
 
 *.sqlite
+
+
+
+backend/uploads/

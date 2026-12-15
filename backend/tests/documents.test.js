@@ -1,7 +1,14 @@
-process.env.JWT_SECRET = "test-secret";
-
 const request = require("supertest");
 const jwt = require("jsonwebtoken");
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "docs-test-"));
+process.env.UPLOAD_DIR = uploadDir;
+process.env.JWT_SECRET = "test-secret";
+
 const { app, db } = require("../app");
 const { run, get, all } = require("../dbAsync");
 
@@ -97,6 +104,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await cleanUp();
+    fs.rmSync(uploadDir, { recursive: true, force: true });
   await new Promise((resolve) => db.close(resolve));
 });
 
@@ -149,5 +157,121 @@ describe("GET /api/children/:childId/documents", () => {
     const res = await call("get", `/api/children/${child.id}/documents`, specialist1);
     expect(res.status).toBe(403);
     await link(specialist1, child, parent);
+  });
+});
+
+
+
+
+const { detectFileType } = require("../documentService");
+
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n");
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.from("fake image data"),
+]);
+
+function upload(user, childUser, buffer, filename) {
+  const req = request(app).post(`/api/children/${childUser.id}/documents`);
+  if (user) req.set("Authorization", `Bearer ${tokenFor(user)}`);
+  return req.attach("file", buffer, filename);
+}
+
+async function countTestDocuments() {
+  const row = await get(db, "SELECT COUNT(*) AS n FROM documents WHERE original_name LIKE 'TEST %'");
+  return row.n;
+}
+
+describe("detectFileType", () => {
+  test("recognises PDF, PNG and JPEG by content", () => {
+    expect(detectFileType(PDF).mime).toBe("application/pdf");
+    expect(detectFileType(PNG).mime).toBe("image/png");
+    expect(detectFileType(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00])).mime).toBe("image/jpeg");
+  });
+
+  test("rejects anything else, including an empty file", () => {
+    expect(detectFileType(Buffer.from("just some text"))).toBeNull();
+    expect(detectFileType(Buffer.alloc(0))).toBeNull();
+  });
+});
+
+describe("POST /api/children/:childId/documents", () => {
+  test("the owning parent uploads a PDF (201) and the file is stored privately", async () => {
+    const filesBefore = fs.readdirSync(uploadDir).length;
+    const res = await upload(parent, child, PDF, "TEST upload.pdf");
+
+    expect(res.status).toBe(201);
+    expect(res.body.original_name).toBe("TEST upload.pdf");
+    expect(res.body.mime_type).toBe("application/pdf");
+    expect(res.body.uploader_name).toBeDefined();
+    expect(res.body.stored_name).toBeUndefined();
+    expect(fs.readdirSync(uploadDir).length).toBe(filesBefore + 1);
+  });
+
+  test("a linked specialist uploads a PNG (201)", async () => {
+    const res = await upload(specialist1, child, PNG, "TEST photo.png");
+    expect(res.status).toBe(201);
+    expect(res.body.mime_type).toBe("image/png");
+  });
+
+  test("the uploaded document appears in the list", async () => {
+    const res = await call("get", `/api/children/${child.id}/documents`, parent);
+    const names = res.body.map((d) => d.original_name);
+    expect(names).toContain("TEST upload.pdf");
+  });
+
+  test("a text file renamed to .pdf is rejected by its content (400)", async () => {
+    const before = await countTestDocuments();
+    const res = await upload(parent, child, Buffer.from("this is not a pdf"), "TEST fake.pdf");
+
+    expect(res.status).toBe(400);
+    expect(await countTestDocuments()).toBe(before);
+  });
+
+  test("an unsupported file type is rejected (400)", async () => {
+    const res = await upload(parent, child, Buffer.from("MZ executable"), "TEST program.exe");
+    expect(res.status).toBe(400);
+  });
+
+  test("a file over 10 MB is rejected (413) and nothing is saved", async () => {
+    const before = await countTestDocuments();
+    const filesBefore = fs.readdirSync(uploadDir).length;
+    const big = Buffer.concat([Buffer.from("%PDF-"), Buffer.alloc(10 * 1024 * 1024)]);
+    const res = await upload(parent, child, big, "TEST big.pdf");
+
+    expect(res.status).toBe(413);
+    expect(await countTestDocuments()).toBe(before);
+    expect(fs.readdirSync(uploadDir).length).toBe(filesBefore);
+  });
+
+  test("a request without a file is rejected (400)", async () => {
+    const res = await request(app)
+      .post(`/api/children/${child.id}/documents`)
+      .set("Authorization", `Bearer ${tokenFor(parent)}`)
+      .field("note", "no file here");
+    expect(res.status).toBe(400);
+  });
+
+  test("the child cannot upload (403) and nothing is saved", async () => {
+    const before = await countTestDocuments();
+    const res = await upload(child, child, PDF, "TEST by-child.pdf");
+
+    expect(res.status).toBe(403);
+    expect(await countTestDocuments()).toBe(before);
+  });
+
+  test("an unlinked specialist cannot upload (403)", async () => {
+    const res = await upload(specialist2, child, PDF, "TEST by-stranger.pdf");
+    expect(res.status).toBe(403);
+  });
+
+  test("a parent who does not own the child cannot upload (403)", async () => {
+    const res = await upload(otherParent, child, PDF, "TEST by-other-parent.pdf");
+    expect(res.status).toBe(403);
+  });
+
+  test("an upload without a token is rejected (401)", async () => {
+    const res = await upload(null, child, PDF, "TEST anonymous.pdf");
+    expect(res.status).toBe(401);
   });
 });
