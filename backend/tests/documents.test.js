@@ -275,3 +275,122 @@ describe("POST /api/children/:childId/documents", () => {
     expect(res.status).toBe(401);
   });
 });
+
+function binaryParser(res, callback) {
+  const chunks = [];
+  res.on("data", (chunk) => chunks.push(chunk));
+  res.on("end", () => callback(null, Buffer.concat(chunks)));
+}
+
+function download(user, childUser, docId, query = "") {
+  const req = request(app).get(
+    `/api/children/${childUser.id}/documents/${docId}/download${query}`,
+  );
+  if (user) req.set("Authorization", `Bearer ${tokenFor(user)}`);
+  return req.buffer(true).parse(binaryParser);
+}
+
+describe("GET /api/children/:childId/documents/:docId/download", () => {
+  let doc;
+  let otherDoc;
+
+  beforeAll(async () => {
+    doc = (await upload(parent, child, PDF, "TEST download.pdf")).body;
+    otherDoc = (await upload(otherParent, otherChild, PDF, "TEST other-family.pdf")).body;
+  });
+
+  test("the owning parent downloads exactly the uploaded file", async () => {
+    const res = await download(parent, child, doc.id);
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/application\/pdf/);
+    expect(res.headers["content-disposition"]).toMatch(/attachment/);
+    expect(res.headers["content-disposition"]).toMatch(/TEST/);
+    expect(res.body.equals(PDF)).toBe(true);
+  });
+
+  test("view mode shows the file in the browser instead of saving it", async () => {
+    const res = await download(parent, child, doc.id, "?view=1");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-disposition"]).toBeUndefined();
+  });
+
+  test("a linked specialist can download", async () => {
+    const res = await download(specialist1, child, doc.id);
+    expect(res.status).toBe(200);
+  });
+
+  test("the response is marked private and not sniffable", async () => {
+    const res = await download(parent, child, doc.id);
+
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["cache-control"]).toMatch(/no-store/);
+  });
+
+  test("the type sent is the verified one, not the one in the file name", async () => {
+    const sneaky = (await upload(parent, child, PNG, "TEST sneaky.pdf")).body;
+    const res = await download(parent, child, sneaky.id);
+
+    expect(res.headers["content-type"]).toMatch(/image\/png/);
+  });
+
+  test("a request without a token is rejected (401)", async () => {
+    const res = await download(null, child, doc.id);
+    expect(res.status).toBe(401);
+  });
+
+  test("the child cannot download (403)", async () => {
+    const res = await download(child, child, doc.id);
+    expect(res.status).toBe(403);
+  });
+
+  test("an unlinked specialist cannot download (403)", async () => {
+    const res = await download(specialist2, child, doc.id);
+    expect(res.status).toBe(403);
+  });
+
+  test("a parent who does not own the child cannot download (403)", async () => {
+    const res = await download(otherParent, child, doc.id);
+    expect(res.status).toBe(403);
+  });
+
+  test("a specialist who was unlinked cannot reuse a known download address (403)", async () => {
+    await run(db, "DELETE FROM specialist_links WHERE child_id = ? AND specialist_id = ?", [
+      child.id,
+      specialist1.id,
+    ]);
+    const res = await download(specialist1, child, doc.id);
+    expect(res.status).toBe(403);
+    await link(specialist1, child, parent);
+  });
+
+  test("another family's document cannot be fetched through my child's address (404)", async () => {
+    const res = await download(parent, child, otherDoc.id);
+    expect(res.status).toBe(404);
+  });
+
+  test("another family's child address is refused outright (403)", async () => {
+    const res = await download(parent, otherChild, otherDoc.id);
+    expect(res.status).toBe(403);
+  });
+
+  test("an unknown document id returns 404", async () => {
+    const res = await download(parent, child, 999999);
+    expect(res.status).toBe(404);
+  });
+
+  test("an invalid document id returns 400", async () => {
+    const res = await download(parent, child, "abc");
+    expect(res.status).toBe(400);
+  });
+
+  test("a document whose file has disappeared returns 404", async () => {
+    const gone = (await upload(parent, child, PDF, "TEST vanished.pdf")).body;
+    const row = await get(db, "SELECT stored_name FROM documents WHERE id = ?", [gone.id]);
+    fs.unlinkSync(path.join(uploadDir, row.stored_name));
+
+    const res = await download(parent, child, gone.id);
+    expect(res.status).toBe(404);
+  });
+});
