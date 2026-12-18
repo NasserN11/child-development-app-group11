@@ -110,5 +110,47 @@ module.exports = function documentsRouter(db) {
     }
   });
 
+  //Download or view a document
+  router.get("/:docId/download", async (req, res) => {
+    const docId = Number(req.params.docId);
+    if (!Number.isInteger(docId) || docId < 1) {
+      return res.status(400).json({ error: "Invalid document id" });
+    }
+
+    try {
+      const doc = await get(
+        db,
+        `SELECT original_name, stored_name, mime_type
+         FROM documents WHERE id = ? AND child_id = ?`,
+        [docId, req.childId],
+      );
+      if (!doc) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+
+      const storedName = path.basename(doc.stored_name);
+      try {
+        await fs.promises.access(path.join(UPLOAD_DIR, storedName));
+      } catch {
+        return res.status(404).json({ error: "File not found" });
+      }
+
+      if (req.query.view !== "1") res.attachment(doc.original_name);
+      res.setHeader("Content-Type", doc.mime_type);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cache-Control", "private, no-store");
+
+      res.sendFile(storedName, { root: UPLOAD_DIR }, (err) => {
+        if (err && !res.headersSent) {
+          res.removeHeader("Content-Disposition");
+          res.removeHeader("Content-Type");
+          res.status(500).json({ error: "Could not read the file" });
+        }
+      });
+    } catch (err) {
+      res.status(500).json({ error: "Server error" });
+    }
+  });
+
   return router;
 };
