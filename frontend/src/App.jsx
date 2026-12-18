@@ -7,6 +7,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import TasksPage from './pages/TasksPage';
 import SpecialistsPage from './pages/SpecialistsPage';
 import RequireRole from './components/RequireRole';
+import DocumentsPage from './pages/DocumentsPage';
 
 export default function App() {
   return (
@@ -18,6 +19,9 @@ export default function App() {
         <Route path="/tasks" element={<TasksPage />} />
         <Route element={<RequireRole allow={['parent']} />}>
           <Route path="/specialists" element={<SpecialistsPage />} />
+        </Route>
+        <Route element={<RequireRole allow={['parent', 'specialist']} />}>
+          <Route path="/documents" element={<DocumentsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>
