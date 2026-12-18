@@ -314,6 +314,14 @@ app.post("/api/auth/login", (req, res) => {
   });
 });
 
+// M6 - Documents
+app.use(
+  "/api/children/:childId/documents",
+  requireAuth,
+  authorizeChildAccess(db),
+  require("./routes/documents")(db),
+);
+
 app.get("/api/me", requireAuth, (req, res) => {
   db.get(
     "SELECT id, name, email, role FROM users WHERE id = ?",

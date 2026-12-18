@@ -4,6 +4,20 @@ const bcrypt = require("bcryptjs");
 const { all, run, createEventsTable } = require("./eventsDb");
 const { currentMonday } = require("./weekUtils");
 
+// M6 - Documents
+async function createDocumentsTable(db) {
+  await run(db, `CREATE TABLE IF NOT EXISTS documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    child_id INTEGER NOT NULL REFERENCES users(id),
+    uploader_id INTEGER NOT NULL REFERENCES users(id),
+    original_name TEXT NOT NULL,
+    stored_name TEXT NOT NULL UNIQUE,
+    mime_type TEXT NOT NULL CHECK (mime_type IN ('application/pdf', 'image/png', 'image/jpeg')),
+    size_bytes INTEGER NOT NULL,
+    uploaded_at TEXT NOT NULL
+  )`);
+}
+
 // M4 - Tasks (status is 'pending' or 'done'; due_date is YYYY-MM-DD)
 async function createTasksTable(db) {
   // The walking-skeleton tasks table (id, title, status) only held sample rows.
@@ -62,6 +76,7 @@ async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
 
     await createEventsTable(db);
     await createTasksTable(db);
+    await createDocumentsTable(db);
     const child = ids["child@example.com"];
     const parent = ids["parent@example.com"];
     const specialist = ids["specialist1@example.com"];
