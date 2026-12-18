@@ -334,5 +334,6 @@ app.get("/api/me", requireAuth, (req, res) => {
   );
 });
 
+app.get("/api/health", (req, res) => res.json({ ok: true }));
 
 module.exports = { app, db, requireAuth, requireRole };
