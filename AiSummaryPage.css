@@ -1,0 +1,16 @@
+.summary-page { max-width: 56rem; display: grid; gap: 1rem; }
+.summary-page h1, .summary-page h2, .summary-page h3, .summary-page h4, .summary-page p { margin: 0; }
+.summary-page > button { justify-self: start; }
+.summary-controls, .summary-result, .summary-feedback { display: grid; gap: 0.8rem; }
+.summary-controls label { display: grid; gap: 0.35rem; max-width: 22rem; }
+.summary-week, .summary-badges { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.summary-week { margin-top: 0.35rem; }
+.summary-label, .summary-demo { border-radius: 1rem; padding: 0.25rem 0.65rem; font-weight: 600; }
+.summary-label { color: #183e75; background: #e5efff; }
+.summary-demo { color: #53422c; background: #f8eedc; }
+.summary-muted { color: #526071; }
+.summary-facts, .summary-source-links { margin: 0; padding-left: 1.5rem; }
+.summary-sources { display: grid; gap: 0.5rem; }
+.summary-source { padding: 0.7rem; border: 1px solid #d5dce5; border-radius: 0.4rem; }
+.summary-source:target { outline: 2px solid #1458a4; }
+.summary-feedback { justify-items: start; }
