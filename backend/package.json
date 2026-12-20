@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --env-file=.env server.js",
     "seed": "node seed.js",
-    "test": "node seed.js && jest"
+    "test": "jest"
   },
   "keywords": [],
   "type": "commonjs",
