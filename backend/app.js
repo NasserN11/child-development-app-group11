@@ -285,6 +285,13 @@ app.use(
   authorizeChildAccess(db),
   require("./routes/tasks")(db),
 );
+// M7 - Weekly statistics (parent and linked specialists; the router refuses children)
+app.use(
+  "/api/children/:childId/stats",
+  requireAuth,
+  authorizeChildAccess(db),
+  require("./routes/stats")(db),
+);
 app.use("/api/children", requireAuth, require("./routes/children")(db));
 
 app.post("/api/auth/login", (req, res) => {

@@ -12,6 +12,7 @@ const linksByRole = {
     { to: '/observations', label: 'Observations' },
     { to: '/specialists', label: 'Specialists' },
     { to: '/documents', label: 'Documents' },
+    { to: '/statistics', label: 'Statistics' },
   ],
   specialist: [
     { to: '/', label: 'Linked children' },
@@ -19,6 +20,7 @@ const linksByRole = {
     { to: '/tasks', label: 'Tasks' },
     { to: '/schedule', label: 'Schedule' },
     { to: '/documents', label: 'Documents' },
+    { to: '/statistics', label: 'Statistics' },
     { to: '/ai-summary', label: 'AI summary' },
   ],
   child: [
