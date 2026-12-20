@@ -74,6 +74,7 @@ db.run(`
 const eventsReady = createEventsTable(db);
 eventsReady.catch(err => console.error("Error initializing events:", err.message));
 app.use("/api", eventRoutes(db, eventsReady, requireAuth));
+app.use("/api", require("./routes/aiSummary")(db, requireAuth));
 
 // M5 - Add observation storage to existing databases without replacing data.
 const observationsReady = createObservationsTable(db);
