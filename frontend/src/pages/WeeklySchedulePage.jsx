@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { linkedMonday, recordTarget, selectLinkedChild, useFocusSource } from '../sourceNavigation';
 import { apiFetch } from '../api';
 import { getUser } from '../auth';
 import './WeeklySchedulePage.css';
@@ -85,12 +83,8 @@ function EventForm({ event, week, saving, onSave, onCancel }) {
 
 export default function WeeklySchedulePage() {
   const user = getUser();
-  const [params] = useSearchParams();
-  const requestedChild = params.get('childId');
-  const requestedWeek = linkedMonday(params.get('weekStart'));
-  const requestedSource = params.get('source');
   const canWrite = ['parent', 'specialist'].includes(user?.role);
-  const [week, setWeek] = useState(() => requestedWeek ?? thisMonday());
+  const [week, setWeek] = useState(thisMonday);
   const [children, setChildren] = useState(null);
   const [childId, setChildId] = useState('');
   const [events, setEvents] = useState(null);
@@ -101,24 +95,19 @@ export default function WeeklySchedulePage() {
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const endpoint = '/api/children/' + childId + '/events';
-  const viewingLinkedWeek = requestedSource && childId === requestedChild && week === requestedWeek;
-  const linkedEvent = viewingLinkedWeek && events && !eventsError
-    ? events.find(event => String(event.id) === requestedSource)
-    : null;
-  useFocusSource(linkedEvent ? recordTarget('event', linkedEvent.id) : null, events !== null);
 
   useEffect(() => {
     const controller = new AbortController();
     apiFetch('/api/schedule/children', { signal: controller.signal })
       .then(data => {
         setChildren(data.children);
-        setChildId(String(selectLinkedChild(data.children, requestedChild) ?? ''));
+        setChildId(String(data.children[0]?.id ?? ''));
       })
       .catch(error => {
         if (!controller.signal.aborted) setChildrenError(error.message);
       });
     return () => controller.abort();
-  }, [requestedChild]);
+  }, []);
 
   useEffect(() => {
     if (!childId) return;
@@ -163,9 +152,6 @@ export default function WeeklySchedulePage() {
       {childrenError && <p role="alert">{childrenError}</p>}
       {!children && !childrenError && <p role="status">Loading children…</p>}
       {children?.length === 0 && <p>No children are linked to this account.</p>}
-      {children && !childrenError && requestedSource && (!childId || (viewingLinkedWeek && events && !linkedEvent)) && (
-        <p role="status">This event is no longer available.</p>
-      )}
       {childId && <>
         <div className="schedule-controls">
           <label>Child <select value={childId} disabled={saving}
@@ -193,7 +179,7 @@ export default function WeeklySchedulePage() {
               <section key={date} className="schedule-day">
                 <h2>{dayLabel.format(new Date(date + 'T00:00:00Z'))}</h2>
                 {events.filter(event => istanbulDateTime(event.startTime).startsWith(date)).map(event => (
-                  <article key={event.id} id={recordTarget('event', event.id)} tabIndex={-1} className="schedule-event">
+                  <article key={event.id} className="schedule-event">
                     <h3>{event.title}</h3>
                     <p>{istanbulDateTime(event.startTime).slice(11)} – {' '}
                       {istanbulDateTime(event.endTime).replace(date + 'T', '').replace('T', ' ')}</p>

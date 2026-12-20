@@ -5,9 +5,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "playwright test"
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
+  "type": "commonjs",
   "devDependencies": {
     "@playwright/test": "^1.66.1"
   }
