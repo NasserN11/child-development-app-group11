@@ -1,53 +1,54 @@
 # Child Development Platform
 
-A web-based decision support platform where parents, specialists and children
-share one schedule, task list and record of observations, with an AI summary
-for each role that supports decisions but never makes them.
+Parents, specialists and children share schedules, tasks and observations.
+The Express API uses SQLite. The React app uses Vite.
 
-**Current version: v0.0 (walking skeleton).** It shows a list of tasks that is
-read from a SQLite database, through an Express API, into a React page.
+## Local demo
 
-## Tech stack
-- Frontend: React (Vite)
-- Backend: Node.js + Express
-- Database: SQLite (`sqlite3`)
+Use Node.js 24 and npm. From the repository root, run
 
-## Requirements
-- Node.js (developed with v26) and npm
-
-## How to run
-
-### 1. Backend
-```
+```sh
 cd backend
-npm install
-node seed.js
-node server.js
+npm ci
+npm run seed
+npm start
 ```
-`seed.js` creates `database.sqlite` with sample (synthetic) tasks. The API
-runs on http://localhost:5000, and you can check it at
-http://localhost:5000/api/tasks.
 
-### 2. Frontend (in a second terminal)
-```
+On first local start the server creates a private backend/.env with a random
+JWT secret if none was provided. Existing files are preserved. Replace any
+old change-me value with a random secret. Keep .env out of Git.
+Check http://localhost:5000/api/health.
+
+In a second terminal, from the repository root, run
+
+```sh
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
-Open http://localhost:5173. You should see the heading "Task Manager" and
-three tasks. The frontend forwards requests starting with `/api` to the
-backend, so the backend must be running.
 
-## Project structure
-```
-backend/     Express API, seed script, SQLite database file (created by seed.js)
-frontend/    React (Vite) app
-docs/        PMP, SRS and SDD
-```
+Open http://localhost:5173. Sign in as parent@example.com,
+specialist1@example.com or child@example.com with password `password123`.
+Use these accounts only with an isolated local database. Never seed a
+production database. Set JWT_SECRET explicitly in production.
 
-## Troubleshooting
-- On Windows PowerShell, if `npm` is blocked by "running scripts is disabled",
-  run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`
-  or use Command Prompt.
-- If the page is empty, check that the backend is running and `node seed.js`
-  was run at least once.
+## Weekly summaries
+When OpenRouter is selected without a key, local development falls back to demo summaries with a warning. Production requires the key.
+
+For DeepSeek V4.1 Flash 1214, set AI_SUMMARY_MODE=openrouter and OPENROUTER_API_KEY in backend/.env and restart the API. Use a dedicated OpenRouter key with a lifetime limit of $1 or less and no reset. Never commit it. Use synthetic data only. Before each paid request the server checks the key budget and requires at least $0.001 remaining. OpenRouter enforces the account limit.
+
+The model ranks aggregate counts for nonempty weeks. The server validates the indices and writes the summary locally. Routing prioritizes price, caps input/output at $0.10/$0.60 per million tokens and disables provider retries. If checks or generation fail, the summary is unavailable.
+
+
+Local demos use mock mode without an API key. For synthetic data only,
+set AI_SUMMARY_MODE=gemini and GEMINI_API_KEY in backend/.env, select
+a supported GEMINI_MODEL for your account and restart the backend.
+Keep real child data out of external services.
+
+## Checks
+
+- In backend, run `npm test` against a disposable local database. The command seeds test accounts.
+- In frontend, run `npm run build`.
+- Stop both local servers first. In e2e, run `npm ci`, then
+  `npx playwright install chromium` and `npm test`. Playwright starts both
+  servers with a temporary database. Set CHROMIUM_PATH to use a local Chromium executable.
