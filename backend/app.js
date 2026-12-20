@@ -6,6 +6,8 @@ const path = require("path");
 const { authorizeChildAccess } = require("./access");
 const { createEventsTable } = require("./eventsDb");
 const { eventRoutes } = require("./eventRoutes");
+const { createObservationsTable } = require("./observationsDb");
+const { positiveId } = require("./eventService");
 
 const app = express();
 const port = 5000;
@@ -72,6 +74,22 @@ db.run(`
 const eventsReady = createEventsTable(db);
 eventsReady.catch(err => console.error("Error initializing events:", err.message));
 app.use("/api", eventRoutes(db, eventsReady, requireAuth));
+
+// M5 - Add observation storage to existing databases without replacing data.
+const observationsReady = createObservationsTable(db);
+observationsReady.catch(err => console.error("Error initializing observations:", err.message));
+app.use(
+  "/api/children/:childId/observations",
+  requireAuth,
+  (req, res, next) => {
+    if (!positiveId(req.params.childId)) {
+      return res.status(400).json({ error: "Invalid child id" });
+    }
+    next();
+  },
+  authorizeChildAccess(db),
+  require("./routes/observations")(db, observationsReady),
+);
 
 // M2 - Parent authorization
 function requireParent(req, res, next) {

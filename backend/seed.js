@@ -3,6 +3,7 @@ const path = require("path");
 const bcrypt = require("bcryptjs");
 const { all, run, createEventsTable } = require("./eventsDb");
 const { currentMonday } = require("./weekUtils");
+const { createObservationsTable } = require("./observationsDb");
 
 // M6 - Documents
 async function createDocumentsTable(db) {
@@ -77,6 +78,7 @@ async function seed(db, { demo = false, weekStart = currentMonday() } = {}) {
     await createEventsTable(db);
     await createTasksTable(db);
     await createDocumentsTable(db);
+    await createObservationsTable(db);
     const child = ids["child@example.com"];
     const parent = ids["parent@example.com"];
     const specialist = ids["specialist1@example.com"];
