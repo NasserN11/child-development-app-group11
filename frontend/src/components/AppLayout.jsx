@@ -11,7 +11,6 @@ const linksByRole = {
     { to: '/tasks', label: 'Tasks' },
     { to: '/observations', label: 'Observations' },
     { to: '/specialists', label: 'Specialists' },
-    { to: '/ai-summary', label: 'AI summary' },
     { to: '/documents', label: 'Documents' },
     { to: '/statistics', label: 'Statistics' },
   ],

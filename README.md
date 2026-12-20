@@ -112,8 +112,6 @@ Set these in `backend/.env`.
 | `JWT_SECRET` | yes | Secret used to sign login tokens |
 | `DATABASE_PATH` | no | SQLite file to use. Default: `backend/database.sqlite` |
 | `UPLOAD_DIR` | no | Folder for uploaded documents. Default: `backend/uploads` |
-| `AI_SUMMARY_MODE` | no | `mock` (default, no external calls), `gemini` or `openrouter` |
-| `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | only for that mode | Provider key. Use synthetic data only. |
 
 ## Tests
 
@@ -186,8 +184,6 @@ Every route except login and health needs the header `Authorization: Bearer <tok
 | `GET/POST /api/children/:childId/documents` | List or upload documents (multipart field `file`) |
 | `GET /api/children/:childId/documents/:docId/download` | Download a document (`?view=1` to show it in the browser) |
 | `GET /api/children/:childId/stats` | Weekly statistics |
-| `POST /api/children/:childId/ai-summary` | AI weekly summary (body: `weekStart`) |
-| `POST /api/children/:childId/ai-summary/feedback` | Rate a summary helpful or incorrect |
 
 ## Troubleshooting
 

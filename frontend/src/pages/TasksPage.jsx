@@ -1,6 +1,4 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { recordTarget, selectLinkedChild, useFocusSource } from "../sourceNavigation";
 import { apiFetch } from "../api";
 import { getUser } from "../auth";
 import "./TasksPage.css";
@@ -24,9 +22,6 @@ function StatusBadge({ status }) {
 
 export default function TasksPage() {
   const user = getUser();
-  const [params] = useSearchParams();
-  const requestedChild = params.get("childId");
-  const requestedSource = params.get("source");
   const isChild = user?.role === "child";
 
   const [children, setChildren] = useState([]);
@@ -50,7 +45,7 @@ export default function TasksPage() {
       .then((list) => {
         if (cancelled) return;
         setChildren(list);
-        setChildId(selectLinkedChild(list, requestedChild));
+        setChildId(list.length > 0 ? list[0].id : null);
         setChildrenLoaded(true);
       })
       .catch((err) => {
@@ -61,7 +56,7 @@ export default function TasksPage() {
     return () => {
       cancelled = true;
     };
-  }, [requestedChild]);
+  }, []);
 
   // 2. Load the tasks of the selected child.
   useEffect(() => {
@@ -151,11 +146,6 @@ export default function TasksPage() {
   const loading = !childrenLoaded || (childId !== null && loadedFor !== childId);
 
   const selectedChild = children.find((c) => c.id === childId);
-  const viewingLinkedChild = !isChild && requestedSource && String(childId) === requestedChild;
-  const linkedTask = viewingLinkedChild && !loading && !error
-    ? tasks.find(task => String(task.id) === requestedSource)
-    : null;
-  useFocusSource(linkedTask ? recordTarget("task", linkedTask.id) : null, !loading);
 
   return (
     <div className="tasks-page">
@@ -260,9 +250,6 @@ export default function TasksPage() {
         </form>
       )}
 
-      {!loading && !error && requestedSource && (childId === null || (viewingLinkedChild && !linkedTask)) && (
-        <p role="status">This task is no longer available.</p>
-      )}
       {loading && <p>Loading tasks...</p>}
 
       {!loading && childId !== null && tasks.length === 0 && (
@@ -307,7 +294,7 @@ export default function TasksPage() {
             </thead>
             <tbody>
               {tasks.map((task) => (
-                <tr key={task.id} id={recordTarget("task", task.id)} tabIndex={-1}>
+                <tr key={task.id}>
                   <td>
                     <strong>{task.title}</strong>
                     {task.description && <div className="task-meta">{task.description}</div>}
