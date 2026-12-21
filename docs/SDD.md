@@ -11,9 +11,11 @@ AI Assisted Child Development Platform
 
 This document describes how Group 11 will build a shared schedule, task list and development record for parents, specialists and children.
 
-**Implementation baseline.** This revision describes [`main` at `e32056a`](https://github.com/NasserN11/child-development-app-group11/commit/e32056abc9b15d948c000749022f8512d1e5703e), reviewed on 6 December 2026. It contains sign-in and session handling (M1), parent specialist management (M2) and the role-aware weekly schedule (M3). The unscoped task-list endpoint is a legacy prototype, not the completed M4 workflow.
+**Historical implementation baseline.** This revision describes [`main` at `e32056a`](https://github.com/NasserN11/child-development-app-group11/commit/e32056abc9b15d948c000749022f8512d1e5703e), reviewed on 6 December 2026. It contains sign-in and session handling (M1), parent specialist management (M2) and the role-aware weekly schedule (M3). The unscoped task-list endpoint is a legacy prototype, not the completed M4 workflow.
 
-**Pending integration.** [M4 Tasks #33](https://github.com/NasserN11/child-development-app-group11/pull/33), [M2 test isolation #35](https://github.com/NasserN11/child-development-app-group11/pull/35) and [M3 test isolation #37](https://github.com/NasserN11/child-development-app-group11/pull/37) are open PRs at this baseline. M5–M8 screens and integrations below are target designs, not deployed features. The [Week 10 SRS draft #36](https://github.com/NasserN11/child-development-app-group11/pull/36) was used for M8 requirements alignment and is still under team review. Sections 2–5 and their implementation details remain for the respective module owners to reconcile.
+**Integration status at the December 6 baseline.** [M4 Tasks #33](https://github.com/NasserN11/child-development-app-group11/pull/33), [M2 test isolation #35](https://github.com/NasserN11/child-development-app-group11/pull/35) and [M3 test isolation #37](https://github.com/NasserN11/child-development-app-group11/pull/37) are open PRs at this baseline. M5–M7 screens and integrations below are target designs, not deployed features. The [Week 10 SRS draft #36](https://github.com/NasserN11/child-development-app-group11/pull/36) was used for M8 requirements alignment and is still under team review. Sections 2–5 and their implementation details remain for the respective module owners to reconcile.
+
+**M8 update.** The weekly summary implementation is present on main at `d0fc38b`. M8 sections below reflect that revision. Other module status notes retain their original review dates.
 
 **Revision marks.** An asterisk (\*) identifies a choice made for this design. On a wireframe title it covers the layout, example data and interactions.
 
@@ -21,7 +23,7 @@ This document describes how Group 11 will build a shared schedule, task list and
 
 ## 1. Architecture Overview
 
-The application has three layers: a React browser client, an Express API and a local SQLite database. The browser collects input and displays role-specific screens. The API verifies the caller, applies the rules for the requested child and performs the database operation. Figure 1 distinguishes the implementation baseline from the planned M6 and M8 integrations.
+The application has three layers: a React browser client, an Express API and a local SQLite database. The browser collects input and displays role-specific screens. The API verifies the caller, applies the rules for the requested child and performs the database operation. Figure 1 distinguishes the implementation baseline from the original M6 and M8 plans. The M8 branch now implements weekly summaries with mock mode enabled by default.
 
 ![Architecture overview: current React, Express and SQLite baseline; planned document and AI integrations](img/architecture.png)
 
@@ -32,7 +34,7 @@ Figure 1. Architecture overview — implementation baseline and Week 10 target i
 - **Browser.** React Router selects screens. The shared request helper sends the stored JWT in an Authorization Bearer header and clears the session on protected-request HTTP 401 responses. The present client stores the token and account data in browser `localStorage`; displayed role and route guards are not a substitute for server authorization. The schedule keeps its selected child and week in its own component state; shared context across future dashboards is a design goal.
 - **API.** Express verifies the JWT. Protected M2 and M3 workflows check ownership or an active specialist link; children can read only their own schedule and cannot create, edit or delete events. Event changes are restricted to the creator, subject to continued child access. The legacy task-list endpoint is not the model for protected M4 routes.
 - **Data.** Parameterized SQL reads and writes SQLite records. Schedule timestamps are stored as instants; the selected week uses Europe/Istanbul boundaries and includes events by start time. Demonstration records are synthetic.
-- **Planned boundaries.** M6 will store files privately and serve them through an access-checked download route, not as public static assets. M8 will call Gemini only from the API through a server-side adapter; the provider key never reaches the browser. Uploaded document contents are excluded from summary inputs.
+- **Planned boundaries.** M6 will store files privately and serve them through an access-checked download route, not as public static assets. M8 can call Gemini or OpenRouter only from the API through a server-side adapter; the provider key never reaches the browser. Uploaded document contents are excluded from summary inputs.
 
 ### Access Control
 
@@ -48,7 +50,7 @@ Figure 1. Architecture overview — implementation baseline and Week 10 target i
 | View weekly statistics              | Own child  | Linked child          | No        |
 | Request a role-specific AI summary  | Own child  | Linked child          | No        |
 
-The matrix describes the target authorization policy. The protected M2 and M3 routes already enforce the relevant ownership, role and active-link checks on the server. The same policy must be applied to planned downloads, AI summary requests and AI source links. Removing a specialist link must remove child-record access without waiting for the JWT to expire.
+The matrix describes the target authorization policy. The protected M2 and M3 routes already enforce the relevant ownership, role and active-link checks on the server. M8 checks access before reading records and again after generation. Source pages apply their own access checks. Removing a specialist link must remove child-record access without waiting for the JWT to expire.
 
 ### Persistence and Consistency\*
 
@@ -69,19 +71,23 @@ Documents use generated storage names\*, while SQLite records their original nam
 | Backend verification | Jest, Supertest and GitHub Actions | **In main.** The backend workflow uses Node.js 22, installs from the lockfile, seeds the database and runs Jest tests. |
 | Frontend verification | Oxlint and the Vite production build | **Available locally.** Frontend lint and build scripts are present; the main CI workflow currently runs backend tests. Vitest and Playwright are planned tools, not current dependencies. |
 | Documents (M6) | Private local storage; Multer proposed for multipart parsing | **Planned.** Validate files and recheck child access on every download. Multer is a design choice, not an installed dependency in main. |
-| AI summaries (M8) | Gemini API behind a backend adapter and a deterministic mock | **Planned.** Google Gen AI SDK (`@google/genai`) is proposed, not installed in main. Use a server-side key and configurable model, a 15-second timeout and mock mode for automated tests. |
+| AI summaries (M8) | Node `fetch`, OpenRouter (DeepSeek), Gemini and deterministic mock | Mock is the default. Live requests use backend keys and timeouts of 20 seconds for OpenRouter and 15 seconds for Gemini. |
 
 Technology references: [Google Gen AI SDK](https://github.com/googleapis/js-genai), [React Router](https://reactrouter.com/start/declarative/installation), [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [bcryptjs](https://github.com/dcodeIO/bcrypt.js), [Multer](https://github.com/expressjs/multer).
 
 ### Selection Rationale
 
-Using the existing React, Express and SQLite stack lets the team add modules without changing the application runtime or hosting another service. The shared request helper keeps authentication handling in one place. The planned Gemini adapter separates provider configuration from application routes; the mock lets the team verify role policy, citations and failures without network calls or real personal data.
+Using the existing React, Express and SQLite stack lets the team add modules without changing the application runtime or hosting another service. The shared request helper keeps authentication handling in one place. The server-side provider layer separates provider configuration from application routes; the mock lets the team verify role policy, citations and failures without network calls or real personal data.
 
 ### AI Integration and Operational Behavior
 
-**Planned M8 behavior.** The API will allow only the owning parent or a currently linked specialist to request a summary. It will select tasks and their completion statuses, events whose start time falls in the selected week, and observations whose observation date falls in the week. Both eligible roles can receive observations. Parent and specialist prompts differ in tone and level of detail, not in authorization. The backend supplies source references from the selected records. Only synthetic demonstration records may reach Gemini; uploaded document contents are excluded. The prompts and output checks must prevent diagnoses, treatment recommendations and automatic decisions.
+**M8 provider selection.** With `AI_SUMMARY_MODE=openrouter`, the server reads `OPENROUTER_API_KEY` and checks for a non-renewing key capped at $1 with at least $0.001 remaining. It requests `deepseek/deepseek-v4.1-flash-1214` with price-based routing and a 96-token output limit. Missing keys trigger local demo mode or prevent production startup. Failed requests and invalid rankings return an unavailable summary. Empty weeks skip the provider. Use synthetic data only. Automated tests simulate provider responses.
 
-The planned UI shows the selected child and week, the label **AI-generated**, and the fixed disclaimer: “This AI-generated summary is informational and does not replace professional judgment.” Changing the child or week clears the previous summary until the matching result is available\*. An empty set of source records produces a No records for this week message\*. Provider failures display a retry action\* while the rest of the workspace remains available. An in-flight result is discarded if the user's child selection has changed\*.
+**M8 inputs and privacy.** The API selects M3 events by start time and M4 tasks by due date for one Monday–Sunday week in Europe/Istanbul. The parent prompt prioritizes completed and pending tasks. The specialist prompt prioritizes development areas. Both prohibit diagnoses, treatment recommendations and automatic decisions. Each live provider receives only aggregate counts and returns highlight indices. The server validates the indices and renders the text locally. Titles, IDs, notes and documents stay out of the request.
+
+M5 is unavailable on this baseline. Tests use a provisional observation reader for both roles and filter by child and observation date. Nonempty mock weeks show an explicitly labelled example estimate of one observation per week, excluded from the summary, sources and provider input. Real M5 integration and observation links remain pending.
+
+The `/ai-summary` page displays **AI-generated** and “This AI-generated summary is informational and does not replace professional judgment.” Changing child or week clears the result and discards late responses. An empty week skips the provider. Provider errors expose a **Retry** button.
 
 | **Condition**                                 | **API and screen behavior**                                                                  |
 |-----------------------------------------------|----------------------------------------------------------------------------------------------|
@@ -90,7 +96,7 @@ The planned UI shows the selected child and week, the label **AI-generated**, an
 | User lacks permission for the child or action | Return HTTP 403\* and an access message\*; clear protected content from that workspace\*.    |
 | Authorized record no longer exists            | Return HTTP 404\* and refresh the affected list\*.                                           |
 | Database write or document upload fails       | Show failure\* and keep valid form input\*; do not display a success confirmation.           |
-| AI provider is unavailable                    | Return HTTP 503\* for the summary request and offer retry\*; core features continue to work. |
+| AI provider is unavailable | Return HTTP 502 and offer Retry. |
 
 ---
 
@@ -107,7 +113,7 @@ Each module is built as a vertical slice: a React screen, an Express route, a se
 | M5 – Specialist Entries | **Backend:** `observationRoutes`, `observationService` (sets the `edited` flag, only the author edits), `observationRepository`<br>**Frontend:** `ObservationForm`, `ObservationList` (shows the "Edited" label) | FR-M5-01 to FR-M5-07 |
 | M6 – Documents | **Backend:** `documentRoutes`, `documentService` (checks PDF, PNG or JPEG content and the 10 MB limit, removes the file if saving metadata fails), Multer upload middleware, `documentRepository`, private local upload directory, protected download route<br>**Frontend:** `DocumentsPage`, `UploadForm`, `DocumentList` | FR-M6-01 to FR-M6-07 |
 | M7 – Weekly Statistics | **Backend:** `statsRoutes`, `statsService` (completion rate in total and per development area, "No tasks" when a week or area is empty), `weekUtils`, `taskRepository` queries<br>**Frontend:** `WeeklyStatsPanel` | FR-M7-01 to FR-M7-09 |
-| M8 – Role-Based AI Summary | **Backend:** `aiRoutes`, `aiSummaryService` (selects the authorized records of the week and their source ids), `promptBuilder` (separate parent and specialist prompts), `aiModule` interface with `geminiAdapter` and `mockAdapter`, `contentGuard` (rejects diagnoses, treatments and decisions), 15 second timeout, `aiSummaryRepository` (feedback)<br>**Frontend:** `AiSummaryPanel` ("AI-generated" label and disclaimer), `SourceLinks`, `FeedbackButtons`, retry action | FR-M8-01 to FR-M8-18, NFR-06 |
+| M8 – Role-Based AI Summary | `routes/aiSummary`, `aiSummaryService`, `weeklySummary`, `aiSummaryPolicy` and `aiSummaryProvider` handle authorization, weekly inputs, ranking and ratings. `AiSummaryPage` and `sourceNavigation` display the result and focus linked records. | FR-M8-01 to FR-M8-18, NFR-06 |
 
 ### Shared components
 
@@ -115,7 +121,7 @@ Each module is built as a vertical slice: a React screen, an Express route, a se
 |---|---|---|
 | `authenticate`, `authorizeChildAccess` | M1 to M8 | One place for identity and child-access checks, so no route can skip them |
 | `weekUtils` | M3, M7, M8 | One definition of a calendar week, so the schedule, statistics and AI input select the same records |
-| Error handler | M1 to M8 | Returns the standard status codes (400, 401, 403, 404, 409, 503) |
+| Error handler | M1 to M8 | Returns the standard status codes (400, 401, 403, 404, 409, 502) |
 | Seed script | All | Creates synthetic users, children, links and sample records |
 
 ---
@@ -134,12 +140,12 @@ erDiagram
     CHILDREN ||--o{ TASKS : "has"
     CHILDREN ||--o{ OBSERVATIONS : "has"
     CHILDREN ||--o{ DOCUMENTS : "has"
-    CHILDREN ||--o{ AI_SUMMARIES : "has"
+    USERS ||--o{ AI_SUMMARY_RATINGS : "child"
     USERS ||--o{ EVENTS : "creates"
     USERS ||--o{ TASKS : "assigns"
     USERS ||--o{ OBSERVATIONS : "writes"
     USERS ||--o{ DOCUMENTS : "uploads"
-    USERS ||--o{ AI_SUMMARIES : "requests"
+    USERS ||--o{ AI_SUMMARY_RATINGS : "reviewer"
 
     USERS {
         int id PK
@@ -201,16 +207,11 @@ erDiagram
         string stored_path
         datetime uploaded_at
     }
-    AI_SUMMARIES {
-        int id PK
-        int child_id FK
-        int requested_by FK
-        string reader_role "parent or specialist"
-        date week_start
-        string summary_text
-        string source_records "JSON list of record types and ids"
-        string feedback "helpful, incorrect or null"
-        datetime created_at
+    AI_SUMMARY_RATINGS {
+        int actor_id PK, FK
+        int child_id PK, FK
+        date week_start PK
+        string rating "helpful or incorrect"
     }
 ```
 
@@ -224,7 +225,7 @@ erDiagram
 | TASKS | `development_area` is one of Cognitive, Language, Social-Emotional or Motor. Statistics count a task in the week of its `due_date`. `status` is `pending` or `done`. Only the child marks a task done. |
 | OBSERVATIONS | `edited` is set to true when an entry is changed after creation. The child cannot read this table. |
 | DOCUMENTS | Only PDF, PNG and JPEG files up to 10 MB are accepted. The file is stored on disk under a generated name; the database keeps the path. The child cannot read this table. |
-| AI_SUMMARIES | `source_records` lists the records used, so the screen can link each summary to them. Summaries are labelled "AI-generated" on screen. |
+| AI_SUMMARY_RATINGS | One rating per reviewer, child and week. The API returns summary text and source references without persisting them. |
 
 ---
 
@@ -265,7 +266,7 @@ If the check fails, the API returns `403 Forbidden` and does nothing. This is ho
 | GET | `/api/children/:childId/documents/:docId/download` | Download or view a file | parent, linked specialist | M6 |
 | GET | `/api/children/:childId/stats?weekStart=YYYY-MM-DD` | Weekly completion rate, in total and by development area ("No tasks" when empty) | parent, linked specialist | M7 |
 | POST | `/api/children/:childId/ai-summary` | Generate the week's summary for the caller's role (body: `weekStart`); returns text, "AI-generated" label, disclaimer and source records | parent (owner), linked specialist | M8 |
-| PATCH | `/api/children/:childId/ai-summary/:summaryId` | Save feedback (`helpful` or `incorrect`) | parent, linked specialist | M8 |
+| POST | `/api/children/:childId/ai-summary/feedback` | Save or replace `rating` (`helpful` or `incorrect`) for `weekStart`. Returns 204. | parent (owner), linked specialist | M8 |
 
 ### Standard responses
 
@@ -278,7 +279,7 @@ If the check fails, the API returns `403 Forbidden` and does nothing. This is ho
 | 404 | Record not found (for example an email that is not a registered specialist) |
 | 409 | Duplicate (email or username already registered, or specialist already linked) |
 | 413 | File larger than 10 MB |
-| 503 | The AI provider failed or did not answer within 15 seconds; the rest of the application keeps working |
+| 502 | Summary provider error, invalid response or 15-second timeout |
 
 ---
 
@@ -395,7 +396,7 @@ sequenceDiagram
 
 ### Flow 3 – Role-Based AI Weekly Summary
 
-Related requirements: FR-M1-11, FR-M2-05, FR-M7-05, FR-M7-06, FR-M8-01 to FR-M8-15, FR-M8-17, FR-M8-18.
+Related requirements include FR-M1-11, FR-M2-05, FR-M7-05, FR-M7-06 and FR-M8-01 to FR-M8-18. Real M5 observations remain pending for FR-M8-11, FR-M8-12 and FR-M8-17.
 
 ```mermaid
 sequenceDiagram
@@ -404,9 +405,9 @@ sequenceDiagram
     participant API as Express API
     participant DB as SQLite
     participant AI as AI module
-    participant LLM as Gemini or mock
+    participant LLM as DeepSeek via OpenRouter, Gemini or mock
 
-    Reader->>FE: Press Get summary for the week
+    Reader->>FE: Press Generate summary for the week
     FE->>API: POST /api/children/12/ai-summary (JWT, weekStart)
     API->>DB: Check the reader's access to child 12
     alt No access (child, unrelated parent or unlinked specialist)
@@ -414,33 +415,32 @@ sequenceDiagram
         API-->>FE: 403 Forbidden, nothing sent to the AI
     else Access allowed
         DB-->>API: Access allowed
-        API->>DB: Select events, tasks, completion statuses and observations of that week
-        DB-->>API: Allowed records only
-        API->>AI: summarize(role, records)
-        AI->>AI: Build the prompt for the role (no diagnosis, treatment or decisions)
-        alt Mock mode (tests and CI)
-            AI->>LLM: Return fixed sample answer
-        else Real provider
-            AI->>LLM: Send prompt and records using the key stored on the backend
+        API->>DB: Select M3 events and M4 tasks for the child and week
+        DB-->>API: Authorized records
+        API->>AI: Compute counts by role
+        alt Empty week
+            AI-->>API: No records, skip provider
+        else Nonempty week
+            AI->>LLM: Rank counts in mock mode or with the role prompt
+            LLM-->>AI: Highlight indices or failure
+            AI-->>API: Validated facts or controlled error
         end
-        alt No answer within 15 seconds or provider error
-            LLM-->>AI: Timeout or error
-            AI-->>API: Controlled error
-            API-->>FE: 503 Service Unavailable
-            FE-->>Reader: Error message and retry, other features keep working
-        else Answer received
-            LLM-->>AI: Summary text
-            AI->>AI: Content guard rejects diagnoses, treatments and decisions
-            AI-->>API: Safe summary text
-            API->>DB: Save summary with source record ids
-            DB-->>API: Saved
-            API-->>FE: 200 with text, AI-generated label, disclaimer and source records
-            FE-->>Reader: Summary shown with links to source records
+        API->>DB: Recheck access
+        alt Access revoked
+            API-->>FE: 403 Forbidden
+        else Provider failure, timeout or invalid output
+            API-->>FE: 502 with retry message
+        else Success
+            API-->>FE: 200 with local text, label, disclaimer and sources
+            FE-->>Reader: Show summary and links
+            opt Rate a nonempty summary
+                Reader->>FE: Mark helpful or incorrect
+                FE->>API: POST /api/children/12/ai-summary/feedback (weekStart, rating)
+                API->>DB: Upsert rating through current child link
+                API-->>FE: 204 if saved, 403 if access revoked
+            end
         end
     end
-    Reader->>FE: Mark as helpful or incorrect
-    FE->>API: PATCH /api/children/12/ai-summary/3 (feedback)
-    API-->>FE: 200 OK
 
     Note over API,LLM: The API key never reaches the browser, and restricted records are never sent to the AI
 ```
@@ -461,7 +461,7 @@ The wireframes use fictional demonstration records and show layout rather than f
 | WF-06 Linked specialists | 7 | M2 | Core parent workflow is implemented. The current screen uses a child ID and **Load Specialists**. |
 | WF-07 Documents | 8 | M6 | Planned. |
 | WF-08 Weekly schedule | 9 | M3 | Implemented layout and controls, redrawn to match current code. |
-| WF-09 AI weekly summary panel | 10 | M8 | Planned panel shared by the parent and specialist workspaces. |
+| WF-09 AI weekly summary | 10 | M8 | Separate `/ai-summary` page for owners and linked specialists. |
 
 ### Shared Interaction Rules\*
 
@@ -551,15 +551,15 @@ Figure 9. WF-08 weekly schedule — parent or linked-specialist view with Add ev
 
 **Design review checks:** The server rejects an end time that is not after the start. An event starting on Sunday and ending in the next week remains in the week in which it starts. The child view has no Add, Edit or Delete controls, and the API also rejects those operations.
 
-### WF-09 AI weekly summary panel (planned)
+### WF-09 AI weekly summary
 
-The parent or linked specialist opens the panel within the selected child's workspace, confirms the week and chooses **Generate summary**. The parent's version uses plain language; the specialist's version groups factual observations and activities for review. The result shows **AI-generated**, the required disclaimer, and links to authorized source records. An empty week shows **No records for this week** without a provider request. If the provider is unavailable or times out, show an error and **Retry**. On a child or week change, clear the old result and ignore any late response. There is no AI panel in the child workspace.
+The owning parent or linked specialist opens **AI summary**, selects a child and week, then chooses **Generate summary**. Event links open the corresponding week in Schedule and focus the event. Task links open Tasks and focus the row. Unavailable records show a notice. Children have no menu entry and cannot open the page. Figure 10 illustrates the original dashboard concept. The current page keeps the child and week controls separate from the dashboard.
 
 ![WF-09 planned AI weekly summary panel, with child and week selectors, AI-generated label, source links and disclaimer](img/wf09_ai_summary.png)
 
 Figure 10. WF-09 AI weekly summary — planned parent view using synthetic data.
 
-**Design review checks:** Confirm source links refer only to accessible records in the selected week and include no uploaded document contents. Verify that an unlinked specialist, unrelated parent or child cannot request a summary. In mock mode, check loading, empty, completed and error states. Feedback buttons are a proposed enhancement (FR-M8-16).
+**Design review checks:** Confirm source links refer only to accessible records in the selected week and include no uploaded document contents. Verify that an unlinked specialist, unrelated parent or child cannot request a summary. In mock mode, check loading, empty, completed and error states. Parent and linked-specialist feedback is tracked per reviewer, child and week (FR-M8-16).
 
 ---
 
