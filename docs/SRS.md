@@ -3,10 +3,11 @@
 
 - **Project:** AI-Assisted Child Development Platform
 - **Team name:** GrowSync
-- **Version:** Final Evaluation Review – Revision 2.1
+- **Version:** Final Evaluation Review – Revision 2.2
 - **Last updated:** 2026-12-21
-- **Reviewed implementation commit:** [`392b3ba708e823ae1b7687fc96d7c46a1aa17e55`][BASELINE] (`origin/main`, fetched on 2026-12-21)
-- **Pending M2 E2E evidence:** [PR #47][PR47], head `738707b67804cf2c8977b615260273c40aa843b4`; open and not merged at review time.
+- **Historical reviewed implementation commit:** [`392b3ba708e823ae1b7687fc96d7c46a1aa17e55`][BASELINE] (`origin/main`, fetched on 2026-12-21)
+- **Historical M2 E2E evidence:** [PR #47][PR47], head `738707b67804cf2c8977b615260273c40aa843b4`; open at historical review time; test file now present in current main.
+- **Subsequent integration evidence:** [PR #52][PR52] (M5 Observations), open with two successful checks and no merge conflicts in the supplied GitHub screenshot.
 - **Prepared by:** Adeviye Ayata
 - **Student ID:** 202328008
 - **Course:** SENG 383 – Software Project III, Fall 2026
@@ -25,7 +26,7 @@
 
 The AI-Assisted Child Development Platform is a web-based application that allows parents and specialists to manage children's schedules, tasks, observations, documents, and development statistics in one shared system. It uses role-based access control to protect child records and integrates the Gemini API to generate weekly summaries based on authorized information. AI-generated content supports human decisions but does not provide diagnoses, treatment recommendations, or automatic decisions.
 
-This description defines the required system. It does not assert that the complete system has been delivered. At the reviewed implementation commit, account registration and parent-created child accounts are missing, M5 is not implemented, and M8 source components are not integrated into the supported application runtime. Section 6 distinguishes required behavior, implemented functionality, and available verification evidence.
+This description defines the required system. It does not assert that the complete system has been delivered. At the historical reviewed implementation commit, account registration and parent-created child accounts are missing, M5 is not implemented, and M8 source components are not integrated into the supported application runtime. Section 6 distinguishes required behavior, implemented functionality, and available verification evidence. The historical baseline is supplemented by the Revision 2.2 integration update.
 
 ### 1.2 Users of the System
 
@@ -251,7 +252,7 @@ The additional OpenRouter/DeepSeek provider option in [PR #46][PR46] and the pro
 
 **Related requirements:** FR-M1-01, FR-M1-02, FR-M1-11, FR-M2-01, FR-M2-02, FR-M2-03, FR-M2-04, FR-M2-05, FR-M2-06, FR-M2-07, FR-M2-08
 
-**Acceptance status (2026-12-21):** The main implementation has successful backend evidence for linking, listing, duplicate rejection, ownership, and access revocation. The browser lifecycle, including unlink confirmation and cancellation and revocation with the same authenticated session, passed locally and in CI in open [PR #47][PR47]. Its E2E test is not yet merged into main. Unregistered-specialist and unrelated-parent rejection are covered by backend tests, rather than by the new browser test. Verification of protected records is limited to the implemented modules; M5 and M8 gaps remain as recorded in Section 6.
+**Acceptance status (2026-12-21):** The main implementation has successful backend evidence for linking, listing, duplicate rejection, ownership, and access revocation. The browser lifecycle, including unlink confirmation and cancellation and revocation with the same authenticated session, passed locally and in CI in open [PR #47][PR47]. Its E2E test is now present in main at `d0fc38b`. Unregistered-specialist and unrelated-parent rejection are covered by backend tests, rather than by the new browser test. Verification of protected records is limited to the implemented modules; M5 and M8 gaps remain as recorded in Section 6.
 
 **Scenario 1: Successful Specialist Linking**
 
@@ -445,7 +446,9 @@ Children can access only their own tasks and weekly schedule.
 
 ### 6.1 Review Baseline and Evidence
 
-This review records the implementation at [main commit `392b3ba`][BASELINE] and the status of [PR #47][PR47] on 2026-12-21. A fetch on that date confirmed this commit as the latest `origin/main`. PR #47 remains open and unmerged, with a review requested from NasserN11. Its head is `738707b`; its successful CI checks do not establish that the test has been merged into main.
+**Revision 2.2 update — 2026-12-21:** Current main is `d0fc38b`; M2 E2E is present in main, and M8 backend and frontend routes are mounted. M5 is implemented on PR #52 at `c655d09`, not yet merged in the supplied evidence. Reported local integration results: 226 backend and 10 Playwright tests passed. Test declarations were reviewed from Git output; individual assertions and execution logs were not independently inspected. PR #52 had two successful checks and pending review. Coverage and final release sign-off remain unverified.
+
+The historical Revision 2.1 review recorded the implementation at [main commit `392b3ba`][BASELINE] and the status of [PR #47][PR47] on 2026-12-21. A fetch on that date confirmed this commit as the latest `origin/main`. At that historical review PR #47 was open and unmerged, with a review requested from NasserN11. Its head is `738707b`; its successful CI checks do not establish that the test has been merged into main.
 
 The main implementation includes M4 from [PR #33][PR33], M2 integration from [PR #35][PR35], M3 test isolation from [PR #37][PR37], Playwright setup from [PR #44][PR44], M7 from [PR #45][PR45], and the root-level M8 source additions from [PR #46][PR46]. Main and PR #47 have identical tracked `backend/`, `frontend/`, existing login/document E2E tests, and E2E configuration at these reviewed commits. PR #47 adds only `e2e/tests/specialists.spec.js`.
 
@@ -470,15 +473,15 @@ The recorded local E2E runs used the temporary database configured in [the E2E c
 | Module | Implementation and verification status |
 |---|---|
 | M1 – Login and Roles | Login, authentication, and role-based access for existing routes are implemented and tested. Parent/specialist registration, parent-created child accounts, and duplicate registration handling are not implemented. Child login uses a seeded email rather than the required username. |
-| M2 – Linking Specialists | API and frontend behavior are implemented. The 13 M2 backend tests passed locally and are included in successful main CI. Confirmation, cancellation, list persistence, duplicate rejection, and same-session revocation passed in PR #47; that browser test is not yet merged. |
+| M2 – Linking Specialists | API and frontend behavior are implemented. The 13 M2 backend tests passed locally and are included in successful main CI. Confirmation, cancellation, list persistence, duplicate rejection, and same-session revocation passed in PR #47; that browser test is now present in main at `d0fc38b`. |
 | M3 – Weekly Schedule | Implemented in main, with successful backend tests for authorization, validation, creator-only changes, SQLite records, week boundaries, and revocation. Dedicated calendar CRUD and complete weekly-view browser verification remain pending. |
 | M4 – Tasks | Implemented in main, with backend evidence for assignment, pending status, child-only completion, assigner retrieval, authorization, and due-date changes. The complete multi-role browser acceptance flow remains unverified. |
-| M5 – Specialist Entries | Not implemented. No observation table, API, frontend page, or automated tests are present. FR-M5-01 to FR-M5-07 remain mandatory and unmet. A nonexistent endpoint is not evidence that its authorization requirement is implemented. |
+| M5 – Specialist Entries | Absent at the historical baseline; subsequently implemented on the branch in [PR #52][PR52] according to project-session reports. Two PR checks passed; merge and requirement-level evidence review remain pending. |
 | M6 – Documents | Core API and browser flows are implemented and verified. Complete metadata assertions, JPEG HTTP/UI upload, and browser preview checks remain incomplete. File-type validation checks content signatures; it does not establish full document-parser validation. |
 | M7 – Weekly Statistics | Calculations, authorization components, and recalculation after task changes are verified. The real route mounting and parent/specialist UI require dedicated integration/browser verification; the stats tests use a separate test application. |
-| M8 – Role-Based AI Summary | Prototype sources were merged in PR #46, but runtime integration is incomplete. Root files are not connected to the supported backend/frontend, and their test files are outside active CI execution. Real M5 input and AI acceptance evidence remain outstanding. |
+| M8 – Role-Based AI Summary | Backend and frontend routes are mounted in current main (`d0fc38b`); backend and frontend test files exist. Complete AI acceptance and real M5 input integration remain unverified. |
 
-M8's integration gap is visible in the actual [backend entry and routes][AUTH] and [frontend route list][ROUTES], which contain no AI summary route. The alternative [root app][M8-APP] expects `./routes/aiSummary`, while the added router is at the root as `aiSummary.js`. Other root sources also expect missing runtime-relative dependencies. The root `package.json` declares ES modules while the root backend sources use CommonJS. The new `weekDateBounds` helper exists only in the root copy, not in `backend/weekUtils.js`. These source additions cannot be treated as a working alternative launch path.
+At the historical baseline, M8's integration gap was visible in the actual [backend entry and routes][AUTH] and [frontend route list][ROUTES], which contain no AI summary route. The alternative [root app][M8-APP] expects `./routes/aiSummary`, while the added router is at the root as `aiSummary.js`. Other root sources also expect missing runtime-relative dependencies. The root `package.json` declares ES modules while the root backend sources use CommonJS. The new `weekDateBounds` helper exists only in the root copy, not in `backend/weekUtils.js`. These source additions cannot be treated as a working alternative launch path.
 
 ### 6.3 Functional Requirement Traceability
 
@@ -492,7 +495,7 @@ All 81 functional requirements in Section 2 remain unchanged. Evidence links ide
 | NI | Not implemented | The required application feature is absent from the reviewed runtime. |
 | TC | Requires team confirmation | An operational fact or approval cannot be established from the reviewed code and evidence alone. |
 
-IV classifications for M1/M2 authorization apply to existing protected resources. They do not establish authorization implementation for the absent M5 feature or the disconnected M8 prototype. Every M8 PI row below denotes a source/prototype contribution with incomplete runtime integration, not an executable feature awaiting only test results.
+IV classifications for M1/M2 authorization refer to the historical tested resources. M5 evidence is scoped to PR #52; M8 runtime mounting is confirmed on current main but complete requirement-level verification is pending.
 
 #### M1 – Login, Registration and Roles
 
@@ -517,7 +520,7 @@ IV classifications for M1/M2 authorization apply to existing protected resources
 |---|---|---|
 | FR-M2-01 | IV | Owner-controlled email/type link in [LINK-API]/[LINK-UI]; 201 assertions in [LINK-T]; PR47-CI-E and LOCAL-M2-E. |
 | FR-M2-02 | IV | Child-scoped list in [LINK-API]/[LINK-UI]; [LINK-T] and reload/persisted-list checks in [PR47-TEST]. |
-| FR-M2-03 | IV | Native confirmation/cancellation in [LINK-UI], owner DELETE in [LINK-API]; backend tests and successful unmerged [PR47-TEST]. |
+| FR-M2-03 | IV | Native confirmation/cancellation in [LINK-UI], owner DELETE in [LINK-API]; backend tests and successful [PR47-TEST], now present in main. |
 | FR-M2-04 | IV | Registered specialist lookup and 404 rejection in [LINK-API]/[LINK-T]; MAIN-CI-B. No new PR #47 browser case. |
 | FR-M2-05 | IV | Current relationship in [EVENT-SVC]/[ACCESS]; implemented-resource authorization tests and 403-to-200 checks in [PR47-TEST]. |
 | FR-M2-06 | IV | Same-JWT revocation in [LINK-T]/[EVENT-T]/[TASK-T]/[DOC-T]/[STATS-T]; schedule 403 with authenticated 200 in [PR47-TEST]. |
@@ -556,15 +559,17 @@ IV classifications for M1/M2 authorization apply to existing protected resources
 
 #### M5 – Specialist Entries
 
+M5 was NI at the historical baseline. The current PR #52 classifications below are IU: implementation and relevant test declarations are present, with successful suite results reported, but individual assertions and execution logs were not independently reviewed. Main merge remains pending.
+
 | Requirement | Status | Implementation and evidence; remaining limitation |
 |---|---|---|
-| FR-M5-01 | NI | No observation creation API/page in [AUTH]/[ROUTES]; no M5 test suite. |
-| FR-M5-02 | NI | No observation storage schema in [SEED] or runtime observation repository. |
-| FR-M5-03 | NI | No observation editing route or author/active-link implementation in [AUTH]/[ROUTES]. |
-| FR-M5-04 | NI | No persisted edited flag or observation UI label; [ROUTES] has no observation page. |
-| FR-M5-05 | NI | No observation resource/child-access policy in [AUTH]; an absent endpoint cannot verify this restriction. |
-| FR-M5-06 | NI | No observation list API/page for owners or linked specialists in [AUTH]/[ROUTES]. |
-| FR-M5-07 | NI | No observation revocation checks/tests; [M8-DEMO] acknowledges the missing M5 integration. |
+| FR-M5-01 | IU | PR #52 (`c655d09`): Linked specialist dated creation: backend test line 133; browser lifecycle line 102. See [M5-B] and [M5-E]. |
+| FR-M5-02 | IU | PR #52 (`c655d09`): Server-owned identity/timestamps and persisted observation: backend lines 133, 156, 417; schema/repository present. See [M5-B] and [M5-E]. |
+| FR-M5-03 | IU | PR #52 (`c655d09`): Author editing and other-specialist denial: backend lines 186, 204, 255; browser line 102. See [M5-B] and [M5-E]. |
+| FR-M5-04 | IU | PR #52 (`c655d09`): Edited state visible to parent: backend line 186; browser lifecycle line 102; exact UI assertion not independently inspected. See [M5-B] and [M5-E]. |
+| FR-M5-05 | IU | PR #52 (`c655d09`): Child denial: browser line 145. See [M5-B] and [M5-E]. |
+| FR-M5-06 | IU | PR #52 (`c655d09`): Owner and linked specialist list/read: backend lines 125, 156, 212; browser line 102. See [M5-B] and [M5-E]. |
+| FR-M5-07 | IU | PR #52 (`c655d09`): Same-JWT revocation and record preservation: backend lines 255, 452; browser lines 145, 198. See [M5-B] and [M5-E]. |
 
 #### M6 – Documents
 
@@ -596,6 +601,8 @@ The stats tests construct a separate Express application for the statistics rout
 
 #### M8 – Role-Based AI Summary
 
+Current main mounts the AI router in backend/app.js:75 and the frontend route in frontend/src/App.jsx:28. AI test files exist. The PI classifications are retained conservatively pending requirement-level review; the following row descriptions are historical prototype findings, not current missing-route claims. Real M5 input integration remains outstanding in the reported evidence.
+
 | Requirement | Status | Prototype evidence and missing runtime/verification |
 |---|---|---|
 | FR-M8-01 | PI | Child/week request sources in [M8-ROUTE]/[M8-UI]; no real backend/frontend route integration. |
@@ -624,24 +631,26 @@ All nine non-functional requirements and their measurable thresholds in Section 
 | Requirement | Status | Evidence and outstanding verification |
 |---|---|---|
 | NFR-01 | IU | [TASK-API]/[EVENT-API] exist, but no 100-request latency report was found in the reviewed evidence. The at-least-95%-within-2-seconds criterion remains unverified. |
-| NFR-02 | IU | [SEED] uses salted bcrypt hashes; [AUTH]/[ACCESS] and MAIN-CI-B cover existing protected routes. System-wide verification remains incomplete because account creation, M5, and M8 integration are missing. |
+| NFR-02 | IU | [SEED] uses salted bcrypt hashes; [AUTH]/[ACCESS] and MAIN-CI-B cover existing protected routes. System-wide verification remains incomplete; account creation gaps and current M5/M8 authorization evidence require review. |
 | NFR-03 | TC | [SEED] and test fixtures use synthetic data; prototype AI payloads exclude names/notes/documents. Team confirmation of the complete development/demo/AI data inventory is still required. |
-| NFR-04 | PI | Tasks/events use file-backed SQLite; [EVENT-T] reads a saved event through a second connection. No full application restart proof was found, and M5 observation persistence is absent. |
+| NFR-04 | PI | Tasks/events use file-backed SQLite; [EVENT-T] reads a saved event through a second connection. M5 PR #52 includes a database reconnection persistence test (line 417); full application restart proof remains unverified. |
 | NFR-05 | PI | Automated tests and CI exist, but [JEST-CONFIG]/[CI-CONFIG] do not collect or enforce branch coverage. Achievement of 40% for v0.2 and 60% for v1.0 is unverified. |
-| NFR-06 | PI | [M8-PROVIDER] gives Gemini a 15-second timeout and OpenRouter a 20-second timeout. Runtime integration is missing; the 15-second controlled-error requirement is not verified for the delivered application. |
+| NFR-06 | PI | [M8-PROVIDER] gives Gemini a 15-second timeout and OpenRouter a 20-second timeout. Current route mounting is confirmed; the 15-second controlled-error requirement is not verified for the delivered application. |
 | NFR-07 | IV | [AUTH] issues one-hour JWTs; expired-token rejection in [LINK-T] passed in MAIN-CI-B and LOCAL-M2-B. |
 | NFR-08 | IU | [CI-CONFIG]/[E2E-CONFIG] run Chromium only. Latest stable Chrome, Firefox, and Safari compatibility for all named core flows remains unverified. |
 | NFR-09 | IU | Child redirect in [HOME] and the completion button in [TASK-UI] support the intended short flow; no recorded action-count/usability test establishes the maximum-three-actions criterion. |
 
 ### 6.5 Outstanding Evaluation Work and Confirmation
 
-1. **Mandatory implementation gaps:** Complete M1 registration, parent-created child accounts, account uniqueness handling, and username login; implement M5; integrate M8 into the actual backend/frontend and active tests. Retain the requirement IDs and acceptance criteria while closing these gaps.
-2. **Critical-flow evidence:** Complete the PR #47 review and record its eventual merge status separately. Establish browser evidence for the task completion flow, schedule CRUD/weekly view, statistics UI, and the complete AI flow after integration.
+**Current priorities:** Obtain PR #52 review and merge; inspect requirement-level test assertions and rerun final integration tests on main; verify actual M5 input in M8 and final coverage. The list below preserves historical baseline findings for traceability.
+
+1. **Historical mandatory implementation gaps (Revision 2.1):** Complete M1 registration, parent-created child accounts, account uniqueness handling, and username login; implement M5; integrate M8 into the actual backend/frontend and active tests. Retain the requirement IDs and acceptance criteria while closing these gaps.
+2. **Critical-flow evidence:** M2 E2E is now present in main; formal PR merge metadata was not independently inspected. Establish browser evidence for the task completion flow, schedule CRUD/weekly view, statistics UI, and the complete AI flow after integration.
 3. **AI decisions and acceptance:** Record team confirmation for decision 11, provider choice, and the aggregate-input/local-rendering approach. Gemini has only fake-transport evidence in [M8-DEMO]. Verify the required timeout, source selection, authorization/revocation, and prohibited-content examples. The prototype's illustrative observation estimate is not a real observation or acceptance result.
 4. **NFR evidence:** Record the specified performance sample, branch coverage against unchanged thresholds, application restart persistence, supported browsers, and child action count. Confirm synthetic data use. A successful test count is not a coverage percentage or a latency result.
 5. **Document consistency and reproducibility:** Reconcile [root SDD][SDD-ROOT], [docs SDD][SDD-DOCS], [PMP], and [README] with the same baseline. SDD M2 POST/DELETE paths differ from the actual API; old M4/M6/M7 status statements and M8 runtime claims require review. README automatic-env creation, demo-seed relationships, and E2E `npm test` instructions do not match the current runtime/scripts. The duplicate root files are not substitutes for the supported directory layout.
 
-These are outstanding implementation, verification, and confirmation items. Revision 2.1 records them without claiming complete delivery or changing other project documents.
+These are outstanding implementation, verification, and confirmation items. The historical Revision 2.1 review recorded them without claiming complete delivery or changing other project documents.
 
 ### 6.6 Evidence References
 
@@ -716,6 +725,9 @@ Implementation and test links below are pinned to the reviewed main commit. PR #
 [PR44]: https://github.com/NasserN11/child-development-app-group11/pull/44
 [PR45]: https://github.com/NasserN11/child-development-app-group11/pull/45
 [PR46]: https://github.com/NasserN11/child-development-app-group11/pull/46
+[PR52]: https://github.com/NasserN11/child-development-app-group11/pull/52
+[M5-B]: https://github.com/NasserN11/child-development-app-group11/blob/c655d09dafdcba1594173ca62df1dae93409d3f1/backend/tests/observations.test.js
+[M5-E]: https://github.com/NasserN11/child-development-app-group11/blob/c655d09dafdcba1594173ca62df1dae93409d3f1/e2e/tests/observations.spec.js
 [PR47]: https://github.com/NasserN11/child-development-app-group11/pull/47
 [PR47-TEST]: https://github.com/NasserN11/child-development-app-group11/blob/738707b/e2e/tests/specialists.spec.js
 [MAIN-B]: https://github.com/NasserN11/child-development-app-group11/actions/runs/50681153931/job/156386815326
@@ -736,3 +748,4 @@ Implementation and test links below are pinned to the reviewed main commit. PR #
 | 2026-11-08 | Revision 1.2: Clarified weekly boundaries, observation and event date rules, due date updates, child task authorization, and AI source selection. | Adeviye Ayata (202328008) |
 | 2026-12-06 | Revision 2.0: Reviewed functional and non-functional requirements, clarified access control and data privacy, expanded acceptance criteria, updated the use case diagram, and added requirements verification status. | Adeviye Ayata (202328008) |
 | 2026-12-21 | Revision 2.1: Reviewed main at 392b3ba; distinguished required scope, implementation, CI and local evidence, and open PR #47; updated critical-flow acceptance, added unlink cancellation, recorded all 81 functional and 9 non-functional requirement statuses, and documented outstanding implementation, verification, and team decisions without removing or weakening requirements. | Adeviye Ayata (202328008) |
+| 2026-12-21 | Revision 2.2: Updated M2/M5/M8 integration status, M5 requirement-level test declarations and PR #52 check evidence; preserved historical baseline and all requirements; identified pending merge, runtime and requirement-level evidence verification. | Adeviye Ayata (202328008) |
