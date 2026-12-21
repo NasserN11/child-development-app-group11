@@ -1,0 +1,90 @@
+.observations-page {
+  max-width: 960px;
+}
+
+.observations-page label {
+  font-weight: 600;
+}
+
+.observations-page input,
+.observations-page select,
+.observations-page textarea {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.observations-child-select,
+.observations-toolbar,
+.observation-heading,
+.observations-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.observations-toolbar {
+  justify-content: space-between;
+  margin-bottom: var(--space);
+}
+
+.observations-toolbar h2,
+.observation-heading h3 {
+  margin: 0;
+}
+
+.observations-form {
+  max-width: 720px;
+}
+
+.observations-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.observations-form input[type="date"],
+.observations-form .btn {
+  align-self: flex-start;
+}
+
+.observations-page textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.observation-meta {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  margin: 0.5rem 0;
+}
+
+.observation-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.observation-edited {
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  background: #dcf3e4;
+  color: var(--color-primary-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.observation-edit {
+  margin-top: var(--space);
+}
+
+.observations-page .success-text {
+  color: var(--color-primary-dark);
+  font-weight: 600;
+}

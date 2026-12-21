@@ -9,6 +9,7 @@ import SpecialistsPage from './pages/SpecialistsPage';
 import RequireRole from './components/RequireRole';
 import DocumentsPage from './pages/DocumentsPage';
 import StatisticsPage from './pages/StatisticsPage';
+import ObservationsPage from './pages/ObservationsPage';
 import AiSummaryPage from './pages/AiSummaryPage';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/specialists" element={<SpecialistsPage />} />
         </Route>
         <Route element={<RequireRole allow={['parent', 'specialist']} />}>
+          <Route path="/observations" element={<ObservationsPage />} />
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/ai-summary" element={<AiSummaryPage />} />
